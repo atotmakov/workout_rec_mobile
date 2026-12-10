@@ -42,6 +42,7 @@ import com.workoutrec.workout.Parsed
 import com.workoutrec.workout.Reps
 import com.workoutrec.workout.SetValues
 import com.workoutrec.workout.Weight
+import com.workoutrec.workout.data.PhoneData
 import java.time.DateTimeException
 import java.time.LocalDate
 import java.time.ZoneId
@@ -70,11 +71,11 @@ val LocalSyncSignIn = staticCompositionLocalOf<() -> Unit> { {} }
 /** The top-bar sync icon with this phone's sync state (redesign brief 1a). */
 @Composable
 fun SyncStatusAction(container: AppContainer) {
-    val status by container.syncStatusStore.status.collectAsState(initial = SyncStatus())
-    val waiting by container.workoutRepository.waitingCount.collectAsState(initial = 0)
+    val status = container.shownSyncStatus() ?: return
+    val data = container.shownData() ?: return
     val scope = rememberCoroutineScope()
     SyncStatusButton(
-        pendingCount = waiting,
+        pendingCount = data.waitingCount,
         phase = status.phase,
         lastSuccessAt = status.lastSuccessAt,
         zone = status.zone(),
@@ -90,6 +91,14 @@ fun SyncStatusAction(container: AppContainer) {
         onSignIn = LocalSyncSignIn.current,
     )
 }
+
+/** The phone's data as it is right now, from the first frame on; null only before the first read. */
+@Composable
+fun AppContainer.shownData(): PhoneData? = phoneData.collectAsState().value
+
+/** The sync status, like [shownData]. */
+@Composable
+fun AppContainer.shownSyncStatus(): SyncStatus? = syncStatus.collectAsState().value
 
 /** Day grouping uses the spreadsheet's time zone once known (research R8). */
 fun SyncStatus.zone(): ZoneId =
@@ -110,18 +119,16 @@ fun TodayRoute(
         openProfile.shown()
     }
     DisposableEffect(Unit) { onDispose { openProfile.left() } }
-    val sets by container.workoutRepository.displaySets.collectAsState(initial = emptyList())
-    val status by container.syncStatusStore.status.collectAsState(initial = SyncStatus())
+    val data = container.shownData() ?: return
+    val status = container.shownSyncStatus() ?: return
     val zone = status.zone()
-    val groups = remember(sets, zone) { DisplayModel.today(sets, LocalDate.now(zone), zone) }
+    val groups = remember(data.sets, zone) { DisplayModel.today(data.sets, LocalDate.now(zone), zone) }
     // Research R7: on start and resume, sync when sets wait or the last sync is 5+ minutes old.
-    val pending by container.workoutRepository.pending.collectAsState(initial = emptyList())
     LifecycleResumeEffect(Unit) {
-        val waiting = DisplayModel.pendingCount(pending)
+        val waiting = DisplayModel.pendingCount(data.pending)
         if (RefreshPolicy.shouldSync(status.lastSuccessAt, System.currentTimeMillis(), waiting)) container.syncScheduler.requestSync()
         onPauseOrDispose {}
     }
-    val notices by container.workoutRepository.notices.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
     var refreshing by remember { mutableStateOf(false) }
     val refresh: () -> Unit = {
@@ -139,15 +146,13 @@ fun TodayRoute(
         }
     }
     // Feature 006 US1: today's Paid/Free, saved at once and sent with the next sync.
-    val statuses by container.workoutRepository.statuses.collectAsState(initial = emptyList())
-    val known = remember(statuses) { statuses.associate { it.date to it.status } }
     TodayScreen(
         groups, onAddExercise, onOpenExercise, modifier, refreshing = refreshing, onRefresh = refresh,
         header = {
-            SyncNoticeList(notices, onDismiss = { id -> scope.launch { container.workoutRepository.dismissNotice(id) } })
+            SyncNoticeList(data.notices, onDismiss = { id -> scope.launch { container.workoutRepository.dismissNotice(id) } })
         },
         today = LocalDate.now(zone),
-        statuses = known,
+        statuses = data.statusByDate,
         onDayStatus = { status ->
             scope.launch {
                 container.workoutRepository.setStatus(LocalDate.now(zone), status)
@@ -165,24 +170,20 @@ fun WorkoutsRoute(
     onPastWorkout: () -> Unit,
     actions: @Composable () -> Unit,
 ) {
-    val sets by container.workoutRepository.displaySets.collectAsState(initial = emptyList())
-    val status by container.syncStatusStore.status.collectAsState(initial = SyncStatus())
-    val zone = status.zone()
-    val statuses by container.workoutRepository.statuses.collectAsState(initial = emptyList())
-    val days = remember(sets, zone, statuses) { DisplayModel.pastDays(sets, LocalDate.now(zone), zone, statuses) }
+    val data = container.shownData() ?: return
+    val zone = (container.shownSyncStatus() ?: return).zone()
+    val days = remember(data.sets, zone, data.statuses) { DisplayModel.pastDays(data.sets, LocalDate.now(zone), zone, data.statuses) }
     HistoryScreen(days, onOpenDay, onPastWorkout, actions = actions)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DayRoute(container: AppContainer, date: LocalDate, onBack: () -> Unit) {
-    val sets by container.workoutRepository.displaySets.collectAsState(initial = emptyList())
-    val status by container.syncStatusStore.status.collectAsState(initial = SyncStatus())
-    val zone = status.zone()
-    val groups = remember(sets, date, zone) { DisplayModel.day(sets, date, zone) }
+    val data = container.shownData() ?: return
+    val zone = (container.shownSyncStatus() ?: return).zone()
+    val groups = remember(data.sets, date, zone) { DisplayModel.day(data.sets, date, zone) }
     // Feature 006 US3: the day's status, the same stored value Today's control shows.
-    val statuses by container.workoutRepository.statuses.collectAsState(initial = emptyList())
-    val dayStatus = remember(statuses, date) { DayStatusRules.shown(date, statuses.associate { it.date to it.status }) }
+    val dayStatus = remember(data.statusByDate, date) { DayStatusRules.shown(date, data.statusByDate) }
     val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf<DisplaySet?>(null) }
     val locale = LocalConfiguration.current.locales[0]
@@ -211,7 +212,7 @@ fun DayRoute(container: AppContainer, date: LocalDate, onBack: () -> Unit) {
 /** The edit dialog wired to the repository; invalid values keep the dialog open (FR-004). */
 @Composable
 fun EditSetRoute(container: AppContainer, set: DisplaySet, zone: ZoneId, onDone: () -> Unit) {
-    val exercises by container.workoutRepository.exercises.collectAsState(initial = emptyList())
+    val exercises = container.shownData()?.pickable ?: return
     val scope = rememberCoroutineScope()
     EditSetDialog(
         set = set,
@@ -248,8 +249,9 @@ fun PickerRoute(
     onAddExercises: () -> Unit,
     preselected: String? = null,
 ) {
-    val exercises by container.workoutRepository.exercises.collectAsState(initial = emptyList())
-    val sets by container.workoutRepository.displaySets.collectAsState(initial = emptyList())
+    val data = container.shownData() ?: return
+    val zone = (container.shownSyncStatus() ?: return).zone()
+    val sets = data.sets
     var picked by rememberSaveable { mutableStateOf(preselected) }
     Scaffold(
         topBar = {
@@ -261,7 +263,7 @@ fun PickerRoute(
         },
     ) { padding ->
         ExercisePicker(
-            exercises = exercises,
+            exercises = data.pickable,
             recent = remember(sets) { DisplayModel.recentExercises(sets) },
             onPick = { picked = it },
             onAddExercises = onAddExercises,
@@ -269,8 +271,6 @@ fun PickerRoute(
         )
     }
     picked?.let { exercise ->
-        val status by container.syncStatusStore.status.collectAsState(initial = SyncStatus())
-        val zone = status.zone()
         val initial = remember(sets, exercise, zone) {
             History.prefill(History.lastTime(sets, exercise, LocalDate.now(zone), zone)).plannedCount
         }
@@ -300,8 +300,8 @@ fun LoggingRoute(container: AppContainer, exercise: String, plannedSets: Int, on
     }
     val state by viewModel.state.collectAsState()
     var editing by remember { mutableStateOf<DisplaySet?>(null) }
-    val syncStatus by container.syncStatusStore.status.collectAsState(initial = SyncStatus())
-    editing?.let { set -> EditSetRoute(container, set, syncStatus.zone(), onDone = { editing = null }) }
+    val zone = (container.shownSyncStatus() ?: return).zone()
+    editing?.let { set -> EditSetRoute(container, set, zone, onDone = { editing = null }) }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -311,6 +311,8 @@ fun LoggingRoute(container: AppContainer, exercise: String, plannedSets: Int, on
             )
         },
     ) { padding ->
+        // "First time with this exercise" and no rows would flash before the phone's data.
+        if (!state.loaded) return@Scaffold
         ExerciseLoggingScreen(
             state = state,
             actions = object : LoggingActions {
@@ -331,8 +333,8 @@ fun LoggingRoute(container: AppContainer, exercise: String, plannedSets: Int, on
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PastWorkoutRoute(container: AppContainer, onDone: () -> Unit) {
-    val status by container.syncStatusStore.status.collectAsState(initial = SyncStatus())
-    val zone = status.zone()
+    val data = container.shownData() ?: return
+    val zone = (container.shownSyncStatus() ?: return).zone()
     val viewModel: PastWorkoutViewModel = viewModel(
         factory = viewModelFactory {
             initializer {
@@ -341,7 +343,6 @@ fun PastWorkoutRoute(container: AppContainer, onDone: () -> Unit) {
         },
     )
     val state by viewModel.state.collectAsState()
-    val exercises by container.workoutRepository.exercises.collectAsState(initial = emptyList())
     Scaffold(
         topBar = {
             TopAppBar(
@@ -353,17 +354,16 @@ fun PastWorkoutRoute(container: AppContainer, onDone: () -> Unit) {
     ) { padding ->
         Box(Modifier.padding(padding)) {
             if (state.date == null) {
-                val statuses by container.workoutRepository.statuses.collectAsState(initial = emptyList())
                 PastWorkoutDialog(
                     initialDate = LocalDate.now(zone).minusDays(1),
                     onStart = { date, start, duration, dayStatus -> viewModel.setup(date, start, duration, dayStatus) },
                     onDismiss = onDone,
-                    statuses = remember(statuses) { statuses.associate { it.date to it.status } },
+                    statuses = data.statusByDate,
                 )
             } else {
                 PastWorkoutEditor(
                     state = state,
-                    exercises = exercises,
+                    exercises = data.pickable,
                     onAddSet = viewModel::addSet,
                     onRemoveSet = viewModel::removeSet,
                     onSave = { if (viewModel.save()) onDone() },

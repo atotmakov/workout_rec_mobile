@@ -22,6 +22,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
@@ -135,6 +137,9 @@ private fun AppNavHost(container: AppContainer) {
     LaunchedEffect(state) { if (state == SetupState.Ready) container.moneyRefresher.onAppStart() }
 
     val account by container.settingsStore.account.collectAsState(initial = null)
+    // Read from here on, while setup still runs: the first tab then opens with its data.
+    LaunchedEffect(Unit) { container.phoneData.collect {} }
+    LaunchedEffect(Unit) { container.syncStatus.collect {} }
     val waiting by container.workoutRepository.waitingCount.collectAsState(initial = 0)
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -179,7 +184,15 @@ private fun AppNavHost(container: AppContainer) {
 
     CompositionLocalProvider(LocalSyncSignIn provides { viewModel.start() }) {
         TabScaffold(navController) { modifier ->
-            NavHost(navController = navController, startDestination = Routes.SETUP, modifier = modifier) {
+            NavHost(
+                navController = navController,
+                startDestination = Routes.SETUP,
+                modifier = modifier,
+                // Screens open with their data, so they switch at once. Navigation's 700 ms cross-fade
+                // draws both screens' texts over each other, and a fade out and in blinks blank.
+                enterTransition = { EnterTransition.None },
+                exitTransition = { ExitTransition.None },
+            ) {
                 composable(Routes.SETUP) {
                     val setupAccount by container.settingsStore.account.collectAsState(initial = null)
                     SetupRoute(viewModel, state, accountEmail = setupAccount?.email, onShareLog = onShareLog, onReady = {

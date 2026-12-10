@@ -1,7 +1,6 @@
 package com.workoutrec.exercises
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -12,9 +11,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.workoutrec.AppContainer
 import com.workoutrec.R
+import com.workoutrec.log.shownData
+import com.workoutrec.log.shownSyncStatus
 import com.workoutrec.log.zone
-import com.workoutrec.sync.SyncStatus
 import com.workoutrec.workout.History
+import com.workoutrec.workout.data.PhoneData
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -23,7 +24,7 @@ import kotlinx.coroutines.withContext
 /** The Exercises tab's first screen with the add dialog (feature 004 US3). */
 @Composable
 fun ExercisesRoute(container: AppContainer, onOpen: (String) -> Unit, modifier: Modifier = Modifier, actions: @Composable () -> Unit = {}) {
-    val exercises by container.workoutRepository.shownExercises.collectAsState(initial = emptyList())
+    val exercises = container.shownData()?.exercises ?: return
     val scope = rememberCoroutineScope()
     var adding by rememberSaveable { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
@@ -78,15 +79,18 @@ fun ExerciseDetailRoute(
     onRenamed: (String) -> Unit,
     actions: @Composable () -> Unit = {},
 ) {
-    val exercises by container.workoutRepository.shownExercises.collectAsState(initial = null)
-    val sets by container.workoutRepository.displaySets.collectAsState(initial = emptyList())
-    val status by container.syncStatusStore.status.collectAsState(initial = SyncStatus())
+    val data = container.shownData() ?: return
+    val zone = (container.shownSyncStatus() ?: return).zone()
     val scope = rememberCoroutineScope()
     var renaming by rememberSaveable { mutableStateOf(false) }
-    val exercise = exercises?.firstOrNull { it.name == name } ?: return
-    val zone = status.zone()
-    val lastTime = remember(sets, name, zone) { History.lastTime(sets, name, LocalDate.now(zone), zone) }
-    val record = remember(sets, name) { History.record(sets, name) }
+    // Renamed or deleted, the exercise is gone from the data a moment before this screen closes:
+    // until then it stays as it was, instead of an empty screen.
+    val latest = remember { mutableStateOf<PhoneData?>(null) }
+    if (latest.value == null || data.exercises.any { it.name == name }) latest.value = data
+    val shown = latest.value ?: return
+    val exercise = shown.exercises.firstOrNull { it.name == name } ?: return
+    val lastTime = remember(shown.sets, name, zone) { History.lastTime(shown.sets, name, LocalDate.now(zone), zone) }
+    val record = remember(shown.sets, name) { History.record(shown.sets, name) }
     ExerciseDetailScreen(
         exercise = exercise,
         lastTime = lastTime,
@@ -104,7 +108,7 @@ fun ExerciseDetailRoute(
         actions = actions,
     )
     if (renaming) {
-        val all = exercises.orEmpty()
+        val all = shown.exercises
         ExerciseDialog(
             title = stringResource(R.string.exercise_rename_title),
             initialName = exercise.name,

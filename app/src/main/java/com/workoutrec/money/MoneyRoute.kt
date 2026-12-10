@@ -2,7 +2,6 @@ package com.workoutrec.money
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -11,8 +10,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.workoutrec.AppContainer
+import com.workoutrec.log.shownData
+import com.workoutrec.log.shownSyncStatus
 import com.workoutrec.log.zone
-import com.workoutrec.sync.SyncStatus
 import com.workoutrec.workout.DisplayModel
 import java.time.LocalDate
 import kotlin.math.roundToInt
@@ -27,18 +27,17 @@ fun MoneyRoute(
     modifier: Modifier = Modifier,
     actions: @Composable () -> Unit = {},
 ) {
-    val payments by container.workoutRepository.payments.collectAsState(initial = emptyList())
-    val summary by container.workoutRepository.moneySummary.collectAsState(initial = null)
-    val waiting by container.workoutRepository.waitingCount.collectAsState(initial = 0)
-    val status by container.syncStatusStore.status.collectAsState(initial = SyncStatus())
-    val zone = status.zone()
+    val data = container.shownData() ?: return
+    val zone = (container.shownSyncStatus() ?: return).zone()
+    val payments = data.payments
+    val summary = data.moneySummary
     val scope = rememberCoroutineScope()
     var refreshing by remember { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf(false) }
     // FR-010: opening Money downloads when the data is older than 5 minutes.
     LaunchedEffect(Unit) { container.moneyRefresher.onOpen() }
 
-    val note = BalanceNoteState(waiting = waiting > 0)
+    val note = BalanceNoteState(waiting = data.waitingCount > 0)
     MoneyScreen(
         state = MoneyState(
             balance = summary?.balance,

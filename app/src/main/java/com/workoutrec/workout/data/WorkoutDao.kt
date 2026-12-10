@@ -6,10 +6,49 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
+import androidx.room.invalidationTrackerFlow
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+/** Everything the screens show, read in one transaction. */
+data class PhoneTables(
+    val exercises: List<ExerciseEntity>,
+    val logRows: List<LogRowEntity>,
+    val pending: List<PendingChangeEntity>,
+    val notices: List<SyncNoticeEntity>,
+    val exerciseChanges: List<PendingExerciseChangeEntity>,
+    val pendingPayments: List<PendingPaymentEntity>,
+    val paymentRows: List<PaymentRowEntity>,
+    val moneySummary: MoneySummaryEntity?,
+    val statuses: List<DayStatusEntity>,
+)
 
 @Dao
-abstract class WorkoutDao {
+abstract class WorkoutDao(private val db: WorkoutDatabase) {
+
+    /**
+     * The tables after every change. One flow per table would show a sync half done: a set gone
+     * from the waiting ones and not yet among the downloaded ones, or in both.
+     */
+    fun tables(): Flow<PhoneTables> = db.invalidationTrackerFlow(
+        "exercise", "log_row", "pending_change", "sync_notice", "pending_exercise_change",
+        "pending_payment", "payment_row", "money_summary", "day_status",
+    ).map { tablesNow() }
+
+    @Transaction
+    open suspend fun tablesNow() = PhoneTables(
+        exercisesNow(), logRowsNow(), pendingNow(), noticesNow(), exerciseChangesNow(),
+        pendingPaymentsNow(), paymentRowsNow(), moneySummaryNow(), statusesNow(),
+    )
+
+    @Query("SELECT * FROM exercise ORDER BY sheetOrder")
+    abstract suspend fun exercisesNow(): List<ExerciseEntity>
+
+    @Query("SELECT * FROM sync_notice ORDER BY createdAt")
+    abstract suspend fun noticesNow(): List<SyncNoticeEntity>
+
+    @Query("SELECT * FROM payment_row ORDER BY rowIndex")
+    abstract suspend fun paymentRowsNow(): List<PaymentRowEntity>
 
     @Query("SELECT * FROM exercise ORDER BY sheetOrder")
     abstract fun exercises(): Flow<List<ExerciseEntity>>
