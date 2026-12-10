@@ -3,7 +3,6 @@ package com.workoutrec
 import com.workoutrec.money.MoneyRoute
 import com.workoutrec.exercises.ExerciseDetailRoute
 import com.workoutrec.exercises.ExercisesRoute
-import com.workoutrec.nav.ScreenTransitions
 import com.workoutrec.nav.logToday
 import androidx.navigation.NavDestination.Companion.hierarchy
 import com.workoutrec.home.AccountActions
@@ -23,6 +22,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
@@ -187,8 +188,10 @@ private fun AppNavHost(container: AppContainer) {
                 navController = navController,
                 startDestination = Routes.SETUP,
                 modifier = modifier,
-                enterTransition = { ScreenTransitions.enter(initialState.destination.route, targetState.destination.route) },
-                exitTransition = { ScreenTransitions.exit(initialState.destination.route, targetState.destination.route) },
+                // Screens open with their data, so they switch at once. Navigation's 700 ms cross-fade
+                // draws both screens' texts over each other, and a fade out and in blinks blank.
+                enterTransition = { EnterTransition.None },
+                exitTransition = { ExitTransition.None },
             ) {
                 composable(Routes.SETUP) {
                     val setupAccount by container.settingsStore.account.collectAsState(initial = null)
