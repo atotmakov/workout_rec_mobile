@@ -9,9 +9,11 @@ import com.workoutrec.workout.SyncState
 import com.workoutrec.workout.Weight
 import java.time.LocalDateTime
 import java.time.ZoneOffset
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -173,5 +175,46 @@ class ExerciseLoggingViewModelTest {
         vm.setReps(0, "10")
         assertTrue(store.confirmed.isEmpty())
         assertEquals(0, syncRequests)
+    }
+
+    /** Saving takes a moment on a real phone; [saved] lets the test hold it back. */
+    private class SlowLoggingStore : LoggingStore {
+        override val displaySets = MutableStateFlow<List<DisplaySet>>(emptyList())
+        val saved = CompletableDeferred<Unit>()
+        override suspend fun confirmSet(key: SetKey): String {
+            saved.await()
+            displaySets.value = displaySets.value + DisplaySet(key, SyncState.NOT_SYNCED, SetRef.Pending("p1", key))
+            return "p1"
+        }
+    }
+
+    @Test
+    fun `a confirmed row turns into a done set at once, without a gap or a double`() = runTest {
+        val slow = SlowLoggingStore()
+        val vm = ExerciseLoggingViewModel("squat", slow, requestSync = {}, clockMillis = { nowMillis }, zone = { zone })
+        vm.plan(2)
+        vm.setWeight(0, "40")
+        vm.setReps(0, "5")
+        val shown = mutableListOf<Int>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.state.collect { shown += it.done.size + it.rows.size } }
+        vm.confirm(0)
+        assertEquals(1, vm.state.value.done.size)
+        assertEquals(1, vm.state.value.rows.size)
+        slow.saved.complete(Unit)
+        assertEquals(1, vm.state.value.done.size)
+        assertEquals(SetRef.Pending("p1", vm.state.value.done.single().key), vm.state.value.done.single().set?.ref)
+        // One set and one row all the way: nothing on the screen moves.
+        assertEquals(setOf(2), shown.toSet())
+    }
+
+    @Test
+    fun `a saved set that is then deleted does not come back`() = runTest {
+        val vm = vm()
+        vm.plan(1)
+        vm.setWeight(0, "40")
+        vm.setReps(0, "5")
+        vm.confirm(0)
+        store.displaySets.value = emptyList()
+        assertTrue(vm.state.value.done.isEmpty())
     }
 }

@@ -3,6 +3,7 @@ package com.workoutrec
 import com.workoutrec.money.MoneyRoute
 import com.workoutrec.exercises.ExerciseDetailRoute
 import com.workoutrec.exercises.ExercisesRoute
+import com.workoutrec.nav.ScreenTransitions
 import com.workoutrec.nav.logToday
 import androidx.navigation.NavDestination.Companion.hierarchy
 import com.workoutrec.home.AccountActions
@@ -135,6 +136,9 @@ private fun AppNavHost(container: AppContainer) {
     LaunchedEffect(state) { if (state == SetupState.Ready) container.moneyRefresher.onAppStart() }
 
     val account by container.settingsStore.account.collectAsState(initial = null)
+    // Read from here on, while setup still runs: the first tab then opens with its data.
+    LaunchedEffect(Unit) { container.phoneData.collect {} }
+    LaunchedEffect(Unit) { container.syncStatus.collect {} }
     val waiting by container.workoutRepository.waitingCount.collectAsState(initial = 0)
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -179,7 +183,13 @@ private fun AppNavHost(container: AppContainer) {
 
     CompositionLocalProvider(LocalSyncSignIn provides { viewModel.start() }) {
         TabScaffold(navController) { modifier ->
-            NavHost(navController = navController, startDestination = Routes.SETUP, modifier = modifier) {
+            NavHost(
+                navController = navController,
+                startDestination = Routes.SETUP,
+                modifier = modifier,
+                enterTransition = { ScreenTransitions.enter(initialState.destination.route, targetState.destination.route) },
+                exitTransition = { ScreenTransitions.exit(initialState.destination.route, targetState.destination.route) },
+            ) {
                 composable(Routes.SETUP) {
                     val setupAccount by container.settingsStore.account.collectAsState(initial = null)
                     SetupRoute(viewModel, state, accountEmail = setupAccount?.email, onShareLog = onShareLog, onReady = {

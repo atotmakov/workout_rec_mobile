@@ -23,8 +23,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** What the logging screen needs from the phone data. */
 interface LoggingStore {
@@ -55,6 +57,8 @@ data class LoggingState(
     val record: Record? = null,
     /** Default for the plan dialog: last time's set count, or 3 (FR-012). */
     val suggestedSetCount: Int = 3,
+    /** False until the phone's data arrived; nothing else is meaningful before. */
+    val loaded: Boolean = true,
 )
 
 /** Logging sets of one exercise (US1, US3; FR-003–FR-006, FR-011, FR-012). Unconfirmed rows live only here (FR-003). */
@@ -73,7 +77,10 @@ class ExerciseLoggingViewModel(
         val repsSuggested: Boolean = false,
     )
 
-    private val drafts = MutableStateFlow<List<Draft>>(emptyList())
+    /** What only this screen knows. One value, so a confirmed row and its done set change together. */
+    private data class Local(val drafts: List<Draft> = emptyList(), val saving: List<SetKey> = emptyList())
+
+    private val local = MutableStateFlow(Local())
 
     /** The latest display sets, kept for timing, pre-fill and copying the last done set. */
     private var latestSets: List<DisplaySet> = emptyList()
@@ -82,22 +89,24 @@ class ExerciseLoggingViewModel(
     private var loaded = false
     private var waitingPlan: Int? = null
 
-    val state: StateFlow<LoggingState> = combine(store.displaySets, drafts) { sets, rows ->
+    val state: StateFlow<LoggingState> = combine(store.displaySets, local) { sets, _ ->
         latestSets = sets
         if (!loaded) {
             loaded = true
             waitingPlan?.let { waitingPlan = null; applyPlan(it) }
         }
         val lastTime = lastTime(sets)
+        // The plan above may just have changed it.
+        val local = local.value
         LoggingState(
             exercise = exercise,
-            done = doneToday(sets),
-            rows = rows.map { it.toRow() },
+            done = doneToday(sets, local.saving),
+            rows = local.drafts.map { it.toRow() },
             lastTime = lastTime,
             record = History.record(sets, exercise),
             suggestedSetCount = History.prefill(lastTime).plannedCount,
         )
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, LoggingState(exercise, emptyList(), emptyList()))
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, LoggingState(exercise, emptyList(), emptyList(), loaded = false))
 
     /** Planned rows, pre-filled from last time (FR-012). */
     fun plan(count: Int) {
@@ -106,18 +115,22 @@ class ExerciseLoggingViewModel(
 
     private fun applyPlan(count: Int) {
         val prefill = History.prefill(lastTime(latestSets))
-        drafts.value = List(count.coerceIn(MIN_SETS, MAX_SETS)) { i ->
+        setDrafts(List(count.coerceIn(MIN_SETS, MAX_SETS)) { i ->
             prefill.valuesFor(i)?.let { (weight, reps) -> Draft(weight.format(locale()), reps.value.toString(), true, true) }
                 ?: Draft("", "")
-        }
+        })
+    }
+
+    private fun setDrafts(drafts: List<Draft>) {
+        local.value = local.value.copy(drafts = drafts)
     }
 
     /** A new row copying the previous row, or the last done set when no rows are left. */
     fun addSet() {
-        val previous = drafts.value.lastOrNull()
+        val previous = local.value.drafts.lastOrNull()
             ?: doneToday(latestSets).lastOrNull()?.let { Draft(it.key.weight.format(locale()), it.key.reps.value.toString()) }
             ?: Draft("", "")
-        drafts.value = drafts.value + previous
+        setDrafts(local.value.drafts + previous)
     }
 
     fun setWeight(index: Int, text: String) = update(index) { it.copy(weight = text, weightSuggested = false) }
@@ -137,33 +150,39 @@ class ExerciseLoggingViewModel(
 
     /** Saves the set at once with its confirm time (FR-005, FR-006) and asks for a sync. */
     fun confirm(index: Int) {
-        val draft = drafts.value.getOrNull(index) ?: return
+        val draft = local.value.drafts.getOrNull(index) ?: return
         val weight = (Weight.parse(draft.weight) as? Parsed.Ok)?.value ?: return
         val reps = (Reps.parse(draft.reps) as? Parsed.Ok)?.value ?: return
         val time = LiveSetTime.next(clockMillis(), latestSets.maxOfOrNull { it.key.time })
-        drafts.value = drafts.value.filterIndexed { i, _ -> i != index }
         val key = SetKey(time, exercise, weight, reps)
+        // The row turns into a done set at once; the store has the set only a moment later.
+        local.value = local.value.let { Local(it.drafts.filterIndexed { i, _ -> i != index }, it.saving + key) }
         // Keep the next set's time unique even before the store emits the saved set.
         latestSets = latestSets + DisplaySet(key, SyncState.NOT_SYNCED, SetRef.Pending("", key))
         viewModelScope.launch {
             store.confirmSet(key)
             requestSync()
+            // From here on the store shows it; kept here, it would come back after a delete.
+            withTimeoutOrNull(SAVED_SHOWN_MS) { store.displaySets.first { sets -> sets.any { it.key == key } } }
+            local.value = local.value.let { it.copy(saving = it.saving - key) }
         }
     }
 
     private fun update(index: Int, change: (Draft) -> Draft) {
-        drafts.value = drafts.value.mapIndexed { i, draft -> if (i == index) change(draft) else draft }
+        setDrafts(local.value.drafts.mapIndexed { i, draft -> if (i == index) change(draft) else draft })
     }
 
     private fun today() = SheetTime.workoutDay(Instant.ofEpochMilli(clockMillis()).epochSecond, zone())
 
     private fun lastTime(sets: List<DisplaySet>): LastTime? = History.lastTime(sets, exercise, today(), zone())
 
-    private fun doneToday(sets: List<DisplaySet>): List<DoneSet> {
+    /** Today's sets, with the ones still being [saving]; those can't be edited yet ([DoneSet.set] is null). */
+    private fun doneToday(sets: List<DisplaySet>, saving: List<SetKey> = emptyList()): List<DoneSet> {
         val today = today()
-        return sets.filter { it.key.exercise == exercise && SheetTime.workoutDay(it.key.time, zone()) == today }
-            .sortedBy { it.key.time }
+        val stored = sets.filter { it.key.exercise == exercise && SheetTime.workoutDay(it.key.time, zone()) == today }
             .map { DoneSet(it.key, it.syncState, it) }
+        val known = stored.mapTo(mutableSetOf()) { it.key }
+        return (stored + saving.filter { it !in known }.map { DoneSet(it, SyncState.NOT_SYNCED) }).sortedBy { it.key.time }
     }
 
     private fun Draft.toRow(): SetRowState {
@@ -186,5 +205,6 @@ class ExerciseLoggingViewModel(
     private companion object {
         const val MIN_SETS = 1
         const val MAX_SETS = 20
+        const val SAVED_SHOWN_MS = 2_000L
     }
 }

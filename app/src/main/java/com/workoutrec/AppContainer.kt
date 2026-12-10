@@ -42,8 +42,10 @@ import com.workoutrec.sync.DataStoreSyncStatusStore
 import com.workoutrec.sync.FormCheck
 import com.workoutrec.sync.LogSync
 import com.workoutrec.sync.SyncScheduler
+import com.workoutrec.sync.SyncStatus
 import com.workoutrec.sync.SyncStatusStore
 import com.workoutrec.sync.SyncWork
+import com.workoutrec.workout.data.PhoneData
 import com.workoutrec.workout.data.WorkoutDatabase
 import com.workoutrec.workout.data.WorkoutRepository
 import java.io.File
@@ -54,8 +56,11 @@ import kotlin.random.Random
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import okhttp3.OkHttpClient
 
 private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
@@ -136,13 +141,25 @@ class AppContainer(context: Context, val monitoringSettings: MonitoringSettings)
         monitoring = monitoring,
     )
 
+    /** Lives as long as the process; sync runs outlive screens (research R2). */
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     // Feature 002: workout logging (plan.md).
     val syncStatusStore: SyncStatusStore = DataStoreSyncStatusStore(appContext.syncDataStore, monitoring)
     val workoutRepository = WorkoutRepository(
         WorkoutDatabase.create(appContext).dao(),
         monitoring = monitoring,
         zone = syncStatusStore.status.map { it.zone() },
+        shareIn = appScope,
     )
+
+    /**
+     * What the screens read: kept in memory once the first screen asks, so a screen's first frame
+     * has its data. Null only until the first read; a screen then shows no "nothing here yet" text.
+     */
+    val phoneData: StateFlow<PhoneData?> = workoutRepository.data.stateIn(appScope, SharingStarted.Lazily, null)
+    val syncStatus: StateFlow<SyncStatus?> = syncStatusStore.status.stateIn(appScope, SharingStarted.Lazily, null)
+
     val sheetsLogClient = SheetsLogClient(googleHttp)
 
     /** Feature 004 US4: the money and balance tabs (call 23), apart from the set sync. */
@@ -154,9 +171,6 @@ class AppContainer(context: Context, val monitoringSettings: MonitoringSettings)
             monitoring = monitoring,
         )
     }
-
-    /** Lives as long as the process; sync runs outlive screens (research R2). */
-    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     val syncScheduler = SyncScheduler(
         LogSync(

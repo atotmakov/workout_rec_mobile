@@ -44,11 +44,35 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZoneOffset
 import java.util.UUID
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
+
+/** Everything the screens show, from one state of the database, with the waiting changes applied. */
+data class PhoneData(
+    val sets: List<DisplaySet>,
+    val exercises: List<ShownExercise>,
+    val pending: List<PendingChange>,
+    val statuses: List<KnownStatus>,
+    val payments: List<ShownPayment>,
+    val moneySummary: MoneySummary?,
+    val notices: List<Pair<Long, SyncNotice>>,
+    val exerciseChanges: Int,
+    val waitingStatuses: List<PendingStatus>,
+    /** Sets, exercise changes, payments and day statuses not in the spreadsheet yet. */
+    val waitingCount: Int = 0,
+) {
+    /** What the picker and the edit dialog offer: the shown list (FR-001, feature 004 SC-004). */
+    val pickable: List<Exercise> = exercises.map { Exercise(it.name, it.muscleGroup) }
+
+    val statusByDate: Map<LocalDate, DayStatus> = statuses.associate { it.date to it.status }
+}
 
 /** The phone's workout data for screens and sync (data-model.md). */
 class WorkoutRepository(
@@ -59,38 +83,51 @@ class WorkoutRepository(
     private val monitoring: Monitoring = NoMonitoring,
     /** Feature 006: days are the spreadsheet's days (research R8 of 002). */
     private val zone: Flow<ZoneId> = flowOf(ZoneOffset.UTC),
+    /** Keeps one copy of [data] for all its readers; null reads the database for each (tests). */
+    shareIn: CoroutineScope? = null,
 ) : LoggingStore, LogSyncStore, PastWorkoutStore, MoneyStore {
 
-    private val cachedExercises: Flow<List<Exercise>> = dao.exercises().map { list -> list.map { Exercise(it.name, it.muscleGroup) } }
+    /**
+     * What the screens show, always from one state of the database. With [shareIn] every screen
+     * gets the copy already in memory instead of asking the database again when it opens.
+     */
+    val data: Flow<PhoneData> = combine(dao.tables().map(::toPhoneData), zone.distinctUntilChanged()) { data, zone ->
+        val statuses = DisplayModel.waitingStatuses(data.waitingStatuses, data.sets, zone)
+        data.copy(waitingCount = DisplayModel.waitingCount(data.pending, data.exerciseChanges, data.payments.count { it.pending }, statuses))
+    }.distinctUntilChanged().let { flow -> shareIn?.let { flow.shareIn(it, SharingStarted.Lazily, replay = 1) } ?: flow }
 
-    private val exerciseChanges: Flow<List<ExerciseChange>> = dao.exerciseChanges().map { list -> list.map { it.toDomain() } }
+    private fun toPhoneData(tables: PhoneTables): PhoneData {
+        val pending = tables.pending.map { it.toDomain() }
+        val exerciseChanges = tables.exerciseChanges.map { it.toDomain() }
+        val sets = DisplayModel.sets(tables.logRows.map { it.toDomain() }, pending, DisplayModel.renames(exerciseChanges))
+        return PhoneData(
+            sets = sets,
+            exercises = DisplayModel.exercises(tables.exercises.map { it.toDomain() }, exerciseChanges, sets),
+            pending = pending,
+            statuses = tables.statuses.map { it.toKnown() },
+            payments = DisplayModel.payments(tables.paymentRows.map { it.toDomain() }, tables.pendingPayments.map { it.toDomain() }),
+            moneySummary = tables.moneySummary?.toDomain(::badSavedValue),
+            notices = tables.notices.map { it.id to it.toDomain() },
+            exerciseChanges = exerciseChanges.size,
+            waitingStatuses = tables.statuses.filter { it.pending }.map { it.toPending() },
+        )
+    }
 
-    val pending: Flow<List<PendingChange>> = dao.pending().map { list -> list.map { it.toDomain() } }
+    private fun <T> part(of: (PhoneData) -> T): Flow<T> = data.map(of).distinctUntilChanged()
+
+    val pending: Flow<List<PendingChange>> = part { it.pending }
 
     /** Cached log with pending changes applied (research R9) and waiting renames (feature 004). */
-    override val displaySets: Flow<List<DisplaySet>> =
-        combine(dao.logRows(), pending, exerciseChanges) { rows, changes, exerciseChanges ->
-            DisplayModel.sets(rows.map { it.toDomain() }, changes, DisplayModel.renames(exerciseChanges))
-        }
+    override val displaySets: Flow<List<DisplaySet>> = part { it.sets }
 
     /** The drills list with waiting exercise changes applied (feature 004 FR-007). */
-    val shownExercises: Flow<List<ShownExercise>> =
-        combine(cachedExercises, exerciseChanges, displaySets) { cache, changes, sets -> DisplayModel.exercises(cache, changes, sets) }
-
-    /** What the picker and the edit dialog offer: the shown list (FR-001, feature 004 SC-004). */
-    val exercises: Flow<List<Exercise>> = shownExercises.map { list -> list.map { Exercise(it.name, it.muscleGroup) } }
+    val shownExercises: Flow<List<ShownExercise>> = part { it.exercises }
 
     /** Feature 006: every date's known status, the phone's waiting choices included. */
-    val statuses: Flow<List<KnownStatus>> = dao.statuses().map { list -> list.map { it.toKnown() } }
-
-    private val waitingStatuses: Flow<Int> = combine(dao.statuses(), displaySets, zone) { rows, sets, zone ->
-        DisplayModel.waitingStatuses(rows.filter { it.pending }.map { it.toPending() }, sets, zone)
-    }
+    val statuses: Flow<List<KnownStatus>> = part { it.statuses }
 
     /** Sets, exercise changes, payments and day statuses not in the spreadsheet yet (feature 004 FR-012, 006 FR-009). */
-    val waitingCount: Flow<Int> = combine(pending, dao.exerciseChanges(), dao.pendingPayments(), waitingStatuses) { sets, exercises, payments, statuses ->
-        DisplayModel.waitingCount(sets, exercises.size, payments.size, statuses)
-    }
+    val waitingCount: Flow<Int> = part { it.waitingCount }
 
     /** Feature 006: the user picked [status] for [date] (Today, a day's details); it waits for sync. */
     suspend fun setStatus(date: LocalDate, status: DayStatus) = dao.chooseStatus(date.toString(), status == DayStatus.FREE, clock())
@@ -136,9 +173,7 @@ class WorkoutRepository(
     suspend fun clearAll() = dao.clearAll()
 
     /** Sync notices with their IDs, oldest first (FR-015). */
-    val notices: Flow<List<Pair<Long, SyncNotice>>> = dao.notices().map { list ->
-        list.map { it.id to SyncNotice(NoticeKind.valueOf(it.kind), SetKey(it.time, it.exercise, Weight.ofHundredths(it.weightHundredths), Reps(it.reps))) }
-    }
+    val notices: Flow<List<Pair<Long, SyncNotice>>> = part { it.notices }
 
     suspend fun dismissNotice(id: Long) = dao.deleteNotice(id)
 
@@ -178,20 +213,16 @@ class WorkoutRepository(
             is ExerciseUpdate.Remove -> dao.deleteExerciseChanges(listOf(update.id))
         }
 
-    private suspend fun cachedNow(): List<Exercise> = cachedExercises.first()
+    private suspend fun cachedNow(): List<Exercise> = dao.exercisesNow().map { it.toDomain() }
 
     override suspend fun exerciseChangesNow(): List<ExerciseChange> = dao.exerciseChangesNow().map { it.toDomain() }
 
     // Feature 004 US4: payments and the downloaded money tab.
 
     /** Downloaded and waiting payments, newest first (FR-009). */
-    val payments: Flow<List<ShownPayment>> = combine(dao.paymentRows(), dao.pendingPayments()) { rows, pending ->
-        DisplayModel.payments(rows.map { it.toDomain() }, pending.map { it.toDomain() })
-    }
+    val payments: Flow<List<ShownPayment>> = part { it.payments }
 
-    val hasPendingPayment: Flow<Boolean> = dao.pendingPayments().map { it.isNotEmpty() }
-
-    val moneySummary: Flow<MoneySummary?> = dao.moneySummary().map { it?.toDomain(::badSavedValue) }
+    val moneySummary: Flow<MoneySummary?> = part { it.moneySummary }
 
     private fun badSavedValue(value: String) = monitoring.badValue(NonFatalIssue.BAD_SAVED_STATE, value)
 
@@ -248,6 +279,11 @@ internal fun DayStatusEntity.toPending() = PendingStatus(
     if (free) DayStatus.FREE else DayStatus.PAID,
     lastSeenFree?.let { if (it) DayStatus.FREE else DayStatus.PAID },
 )
+
+internal fun ExerciseEntity.toDomain() = Exercise(name, muscleGroup)
+
+internal fun SyncNoticeEntity.toDomain() =
+    SyncNotice(NoticeKind.valueOf(kind), SetKey(time, exercise, Weight.ofHundredths(weightHundredths), Reps(reps)))
 
 internal fun PaymentRowEntity.toDomain() = PaymentRow(rowIndex, LocalDate.parse(date), workouts, sumHundredths)
 
