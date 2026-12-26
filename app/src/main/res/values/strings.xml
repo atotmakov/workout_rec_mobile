@@ -92,6 +92,15 @@
     <string name="logging_first_time">First time with this exercise</string>
     <string name="logging_last_time">Last time, %1$s: %2$s</string>
     <string name="logging_record">Record: %1$s kg × %2$d</string>
+    <string name="logging_record_short">Record: %1$s × %2$d</string>
+    <string name="logging_today_sets">Today’s sets</string>
+    <string name="logging_prev_sets">%1$s’s sets</string>
+    <string name="logging_set_label">Set %1$d</string>
+    <string name="logging_set_current_label">Set %1$d (current)</string>
+    <string name="logging_current_of">Current · Set %1$d of %2$d</string>
+    <string name="logging_log_set">Log Set %1$d</string>
+    <string name="logging_empty_value">—</string>
+    <string name="set_draft_weight_reps">%1$s × %2$s</string>
     <!-- 002 US4: corrections -->
     <string name="past_days_empty">No earlier workouts yet.</string>
     <plurals name="past_day_summary">

@@ -183,6 +183,7 @@ object ScreenGallery {
         },
         GalleryScreen("25-logging-start") { LoggingFrame(Samples.loggingStart()) },
         GalleryScreen("26-logging-in-progress") { LoggingFrame(Samples.loggingInProgress(), pendingCount = 1) },
+        GalleryScreen("26a-logging-more-previous") { LoggingFrame(Samples.loggingMorePrevious(), pendingCount = 1) },
         GalleryScreen("27-logging-invalid-value") { LoggingFrame(Samples.loggingInvalid()) },
         // History and corrections
         GalleryScreen("28-past-days") {
@@ -517,7 +518,8 @@ private object Samples {
         val bench = bench()
         val last = LastTime(LocalDate.of(2026, 10, 13), listOf(SetKey(at(9, 0, TODAY.minusDays(3)), bench, w(70.0), Reps(8)), SetKey(at(9, 4, TODAY.minusDays(3)), bench, w(70.0), Reps(7))))
         val suggested = SetRowState("70", "8", null, null, canConfirm = true, weightSuggested = true, repsSuggested = true)
-        return LoggingState(bench, done = emptyList(), rows = listOf(suggested, suggested, suggested), lastTime = last, record = Record(w(75.0), Reps(5)))
+        val recordDate = LocalDate.of(2026, 9, 28)
+        return LoggingState(bench, done = emptyList(), rows = listOf(suggested, suggested, suggested), lastTime = last, record = Record(w(75.0), Reps(5), recordDate))
     }
 
     @Composable
@@ -530,6 +532,28 @@ private object Samples {
                 DoneSet(SetKey(at(9, 9), bench, w(72.5), Reps(6)), SyncState.NOT_SYNCED),
             ),
             rows = listOf(SetRowState("72.5", "6", null, null, canConfirm = true)),
+        )
+    }
+
+    @Composable
+    fun loggingMorePrevious(): LoggingState {
+        val bench = bench()
+        val prevDay = TODAY.minusDays(3)
+        val last = LastTime(
+            LocalDate.of(2026, 10, 13),
+            listOf(
+                SetKey(at(9, 0, prevDay), bench, w(70.0), Reps(8)),
+                SetKey(at(9, 4, prevDay), bench, w(70.0), Reps(7)),
+                SetKey(at(9, 8, prevDay), bench, w(70.0), Reps(6)),
+                SetKey(at(9, 12, prevDay), bench, w(65.0), Reps(8)),
+            ),
+        )
+        return LoggingState(
+            exercise = bench,
+            done = listOf(DoneSet(SetKey(at(9, 5), bench, w(70.0), Reps(8)), SyncState.SYNCED)),
+            rows = listOf(SetRowState("72.5", "6", null, null, canConfirm = true)),
+            lastTime = last,
+            record = Record(w(75.0), Reps(5), LocalDate.of(2026, 9, 28)),
         )
     }
 

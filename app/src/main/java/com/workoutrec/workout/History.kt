@@ -7,7 +7,7 @@ import java.time.ZoneId
 data class LastTime(val date: LocalDate, val sets: List<SetKey>)
 
 /** Heaviest weight and the most reps at that weight, as highlighted in the rec tab (FR-011). */
-data class Record(val weight: Weight, val reps: Reps)
+data class Record(val weight: Weight, val reps: Reps, val date: LocalDate? = null)
 
 /** Planned set count and the values each set starts with (FR-012). */
 data class Prefill(val plannedCount: Int, private val sets: List<SetKey>) {
@@ -29,11 +29,13 @@ object History {
             .maxByOrNull { it.key }
             ?.let { (date, daySets) -> LastTime(date, daySets.map { it.key }.sortedBy { it.time }) }
 
-    fun record(sets: List<DisplaySet>, exercise: String): Record? {
+    fun record(sets: List<DisplaySet>, exercise: String, zone: ZoneId = ZoneId.systemDefault()): Record? {
         val keys = sets.map { it.key }.filter { it.exercise == exercise }
         val heaviest = keys.maxOfOrNull { it.weight.hundredths } ?: return null
-        val reps = keys.filter { it.weight.hundredths == heaviest }.maxOf { it.reps.value }
-        return Record(Weight.ofHundredths(heaviest), Reps(reps))
+        val atHeaviest = keys.filter { it.weight.hundredths == heaviest }
+        val reps = atHeaviest.maxOf { it.reps.value }
+        val best = atHeaviest.filter { it.reps.value == reps }.maxBy { it.time }
+        return Record(Weight.ofHundredths(heaviest), Reps(reps), SheetTime.workoutDay(best.time, zone))
     }
 
     fun prefill(lastTime: LastTime?): Prefill =

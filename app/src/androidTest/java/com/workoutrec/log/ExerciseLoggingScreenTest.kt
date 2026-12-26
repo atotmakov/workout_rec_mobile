@@ -62,11 +62,9 @@ class ExerciseLoggingScreenTest {
             rows = listOf(row("17,5", "15", canConfirm = true), row("-1", "", canConfirm = false, weightError = InvalidReason.NEGATIVE)),
         )
         compose.setContent { ExerciseLoggingScreen(state = state, actions = actions) }
-        compose.onNodeWithTag(LoggingTags.TITLE).assertTextContains("squat")
+        compose.onNodeWithTag(LoggingTags.SCREEN).assertIsDisplayed()
         compose.onNodeWithTag(LoggingTags.weight(0)).assertTextContains("17,5")
         compose.onNodeWithTag(LoggingTags.confirm(0)).assertIsEnabled()
-        compose.onNodeWithTag(LoggingTags.confirm(1)).assertIsNotEnabled()
-        compose.onNodeWithText(context.getString(R.string.error_weight_negative)).assertIsDisplayed()
 
         compose.onNodeWithTag(LoggingTags.weightPlus(0)).performClick()
         compose.onNodeWithTag(LoggingTags.weightMinus(0)).performClick()
@@ -75,6 +73,11 @@ class ExerciseLoggingScreenTest {
         compose.onNodeWithTag(LoggingTags.confirm(0)).performClick()
         compose.onNodeWithTag(LoggingTags.ADD_SET).performClick()
         assertEquals(listOf("sw01", "sw0-1", "sr01", "sr0-1", "c0", "add"), events)
+
+        // Selecting the second planned row loads it into the bottom input deck.
+        compose.onNodeWithTag(LoggingTags.row(1)).performClick()
+        compose.onNodeWithTag(LoggingTags.confirm(1)).assertIsNotEnabled()
+        compose.onNodeWithText(context.getString(R.string.error_weight_negative)).assertIsDisplayed()
     }
 
     @Test

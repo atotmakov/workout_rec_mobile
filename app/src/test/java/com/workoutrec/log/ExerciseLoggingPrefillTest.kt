@@ -62,7 +62,7 @@ class ExerciseLoggingPrefillTest {
         val state = vm().state.value
         assertEquals(LocalDate.of(2026, 1, 9), state.lastTime!!.date)
         assertEquals(lastTime, state.lastTime!!.sets)
-        assertEquals(Record(Weight.ofHundredths(4000), Reps(8)), state.record)
+        assertEquals(Record(Weight.ofHundredths(4000), Reps(8), LocalDate.of(2026, 1, 9)), state.record)
         assertEquals(3, state.suggestedSetCount)
     }
 

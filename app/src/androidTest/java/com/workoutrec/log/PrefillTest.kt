@@ -51,10 +51,11 @@ class PrefillTest {
                 SetRowState("40", "8", null, null, canConfirm = true, weightSuggested = true, repsSuggested = false),
             ),
             lastTime = last,
-            record = Record(Weight.ofHundredths(4000), Reps(8)),
+            record = Record(Weight.ofHundredths(4000), Reps(8), LocalDate.of(2026, 1, 9)),
         )
         compose.setContent { ExerciseLoggingScreen(state = state, actions = actions) }
-        compose.onNodeWithTag(LoggingTags.LAST_TIME).assertTextContains("× 8", substring = true)
+        compose.onNodeWithTag(LoggingTags.LAST_TIME).assertIsDisplayed()
+        compose.onNodeWithTag(LoggingTags.previous(0)).assertTextContains("× 8", substring = true)
         compose.onNodeWithTag(LoggingTags.RECORD).assertTextContains("40", substring = true)
         compose.onNodeWithTag(LoggingTags.weight(0)).assert(suggested(true))
         compose.onNodeWithTag(LoggingTags.reps(0)).assert(suggested(false))
@@ -66,6 +67,6 @@ class PrefillTest {
         compose.setContent { ExerciseLoggingScreen(state = state, actions = actions) }
         compose.onNodeWithTag(LoggingTags.LAST_TIME).assertTextContains(context.getString(R.string.logging_first_time))
         compose.onAllNodesWithTag(LoggingTags.RECORD).assertCountEquals(0)
-        compose.onNodeWithTag(LoggingTags.TITLE).assertIsDisplayed()
+        compose.onNodeWithTag(LoggingTags.SCREEN).assertIsDisplayed()
     }
 }

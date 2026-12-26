@@ -103,7 +103,7 @@ class ExerciseLoggingViewModel(
             done = doneToday(sets, local.saving),
             rows = local.drafts.map { it.toRow() },
             lastTime = lastTime,
-            record = History.record(sets, exercise),
+            record = History.record(sets, exercise, zone()),
             suggestedSetCount = History.prefill(lastTime).plannedCount,
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, LoggingState(exercise, emptyList(), emptyList(), loaded = false))

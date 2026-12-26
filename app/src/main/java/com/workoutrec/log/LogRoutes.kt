@@ -281,6 +281,7 @@ fun PickerRoute(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LoggingRoute(container: AppContainer, exercise: String, plannedSets: Int, onBack: () -> Unit) {
+    val zone = (container.shownSyncStatus() ?: return).zone()
     val viewModel: ExerciseLoggingViewModel = viewModel(
         key = "logging:$exercise",
         factory = viewModelFactory {
@@ -289,6 +290,7 @@ fun LoggingRoute(container: AppContainer, exercise: String, plannedSets: Int, on
                     exercise = exercise,
                     store = container.workoutRepository,
                     requestSync = container.syncScheduler::requestSync,
+                    zone = { zone },
                 )
             }
         },
@@ -300,7 +302,6 @@ fun LoggingRoute(container: AppContainer, exercise: String, plannedSets: Int, on
     }
     val state by viewModel.state.collectAsState()
     var editing by remember { mutableStateOf<DisplaySet?>(null) }
-    val zone = (container.shownSyncStatus() ?: return).zone()
     editing?.let { set -> EditSetRoute(container, set, zone, onDone = { editing = null }) }
     Scaffold(
         topBar = {

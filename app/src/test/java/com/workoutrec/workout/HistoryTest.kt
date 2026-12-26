@@ -41,15 +41,15 @@ class HistoryTest {
     @Test
     fun `the record is the heaviest weight and the most reps at that weight`() {
         // 45 x 3 today is heavier than 40 x 8: the record includes today's sets.
-        assertEquals(Record(Weight.ofHundredths(4500), Reps(3)), History.record(sets, "squat"))
+        assertEquals(Record(Weight.ofHundredths(4500), Reps(3), LocalDate.of(2026, 1, 12)), History.record(sets, "squat", zone))
         val withoutToday = sets.filter { it.key != todays }
-        assertEquals(Record(Weight.ofHundredths(4000), Reps(8)), History.record(withoutToday, "squat"))
+        assertEquals(Record(Weight.ofHundredths(4000), Reps(8), LocalDate.of(2026, 1, 9)), History.record(withoutToday, "squat", zone))
     }
 
     @Test
     fun `an exercise without history has no last time and no record`() {
         assertNull(History.lastTime(sets, "plank", today, zone))
-        assertNull(History.record(sets, "plank"))
+        assertNull(History.record(sets, "plank", zone))
     }
 
     @Test

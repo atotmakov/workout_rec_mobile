@@ -96,6 +96,15 @@
     <string name="logging_first_time">Это упражнение впервые</string>
     <string name="logging_last_time">В прошлый раз, %1$s: %2$s</string>
     <string name="logging_record">Рекорд: %1$s кг × %2$d</string>
+    <string name="logging_record_short">Рекорд: %1$s × %2$d</string>
+    <string name="logging_today_sets">Подходы сегодня</string>
+    <string name="logging_prev_sets">Подходы %1$s</string>
+    <string name="logging_set_label">Подход %1$d</string>
+    <string name="logging_set_current_label">Подход %1$d (текущий)</string>
+    <string name="logging_current_of">Текущий · Подход %1$d из %2$d</string>
+    <string name="logging_log_set">Записать подход %1$d</string>
+    <string name="logging_empty_value">—</string>
+    <string name="set_draft_weight_reps">%1$s × %2$s</string>
     <!-- 002 US4: corrections -->
     <string name="past_days_empty">Прошлых тренировок пока нет.</string>
     <plurals name="past_day_summary">

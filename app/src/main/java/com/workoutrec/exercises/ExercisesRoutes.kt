@@ -90,7 +90,7 @@ fun ExerciseDetailRoute(
     val shown = latest.value ?: return
     val exercise = shown.exercises.firstOrNull { it.name == name } ?: return
     val lastTime = remember(shown.sets, name, zone) { History.lastTime(shown.sets, name, LocalDate.now(zone), zone) }
-    val record = remember(shown.sets, name) { History.record(shown.sets, name) }
+    val record = remember(shown.sets, name, zone) { History.record(shown.sets, name, zone) }
     ExerciseDetailScreen(
         exercise = exercise,
         lastTime = lastTime,
