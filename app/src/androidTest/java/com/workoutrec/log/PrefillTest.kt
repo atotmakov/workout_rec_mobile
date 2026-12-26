@@ -55,7 +55,7 @@ class PrefillTest {
         )
         compose.setContent { ExerciseLoggingScreen(state = state, actions = actions) }
         compose.onNodeWithTag(LoggingTags.LAST_TIME).assertIsDisplayed()
-        compose.onNodeWithTag(LoggingTags.previous(0)).assertTextContains("× 8", substring = true)
+        compose.onNodeWithTag(LoggingTags.previous(0), useUnmergedTree = true).assertTextContains("× 8", substring = true)
         compose.onNodeWithTag(LoggingTags.RECORD).assertTextContains("40", substring = true)
         compose.onNodeWithTag(LoggingTags.weight(0)).assert(suggested(true))
         compose.onNodeWithTag(LoggingTags.reps(0)).assert(suggested(false))
