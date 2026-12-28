@@ -15,7 +15,8 @@ backend. Specs live in [`specs/`](specs/); project rules in
 | `app/` | Android app (single Gradle module) |
 | `apps-script/` | Script the app uploads into each user's spreadsheet; tests in `apps-script/tests/` |
 | `specs/` | Spec Kit feature specs, plans, contracts, tasks |
-| `.github/workflows/ci.yml` | CI: script tests, build + unit tests + lint, emulator UI tests |
+| `.github/workflows/ci.yml` | CI: script tests, build + unit tests + lint, screen gallery Pages deploy, emulator UI tests |
+| `scripts/build-gallery.mjs` | Generates the browsable HTML screen gallery (`gallery/index.html`) from Roborazzi PNGs |
 
 ## Build and test
 
@@ -28,6 +29,10 @@ CI (GitHub Actions) runs everything on every push, so no local JDK or Android SD
 | Compose UI tests | `./gradlew connectedDebugAndroidTest` (device or emulator) | `ui-tests` (API 34 emulator) |
 
 The debug APK is attached to each successful `unit-tests` run as the `app-debug-apk` artifact.
+On `master`, `deploy-pages` also publishes the site (`docs/`) together with the live screen gallery
+at `https://atotmakov.github.io/workout_rec_mobile/gallery/` (with copyable screen IDs and theme
+switching). To build and open the same gallery locally after rendering Roborazzi screenshots:
+`./gradlew recordRoborazziDebug --tests '*ScreenGalleryTest*' && node scripts/build-gallery.mjs`.
 When every job is green on `master`, the `publish` job creates a GitHub Release `build-<run>` with
 `workout-rec-build-<run>.apk` attached (debug-signed; `versionCode` = run number, so newer builds
 install over older ones).
