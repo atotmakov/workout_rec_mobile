@@ -60,6 +60,11 @@ object DisplayModel {
             .take(limit)
             .map { it.key }
 
+    /** Most recent workout date per exercise, for memory cues in the picker and add dialog. */
+    fun lastLoggedDates(sets: List<DisplaySet>, zone: ZoneId): Map<String, LocalDate> =
+        sets.groupBy { it.key.exercise }
+            .mapValues { (_, exerciseSets) -> SheetTime.workoutDay(exerciseSets.maxOf { it.key.time }, zone) }
+
     fun pendingCount(pending: List<PendingChange>): Int = pending.count { it.draftId == null }
 
     /** Feature 004 FR-012: everything waiting on the phone, for the sync icon and the sign-out warning. */

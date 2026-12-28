@@ -2,6 +2,7 @@ package com.workoutrec.log
 
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -12,6 +13,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.workoutrec.R
 import com.workoutrec.workout.Exercise
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -36,9 +38,9 @@ class ExercisePickerTest {
     @Test
     fun exercisesAreGroupedByMuscleGroup() {
         compose.setContent { ExercisePicker(exercises, recent = emptyList(), onPick = {}, onAddExercises = {}) }
-        compose.onNodeWithText("back").assertIsDisplayed()
-        compose.onNodeWithText("chest").assertIsDisplayed()
-        compose.onNodeWithText(context.getString(R.string.picker_other_group)).assertIsDisplayed()
+        compose.onNodeWithTag(PickerTags.groupHeader("back")).assertIsDisplayed()
+        compose.onNodeWithTag(PickerTags.groupHeader("chest")).assertIsDisplayed()
+        compose.onNodeWithTag(PickerTags.groupHeader(context.getString(R.string.picker_other_group))).assertIsDisplayed()
         compose.onNodeWithTag(PickerTags.item("plank")).assertIsDisplayed()
     }
 
@@ -53,10 +55,47 @@ class ExercisePickerTest {
     }
 
     @Test
-    fun recentExercisesComeFirstAndCanBePicked() {
+    fun muscleGroupChipFiltersList() {
+        compose.setContent { ExercisePicker(exercises, recent = listOf("bench press"), onPick = {}, onAddExercises = {}) }
+        compose.onNodeWithTag(PickerTags.chip("back")).performClick()
+        compose.onNodeWithTag(PickerTags.item("pull-up")).assertIsDisplayed()
+        compose.onNodeWithTag(PickerTags.item("Barbell row")).assertIsDisplayed()
+        compose.onAllNodesWithTag(PickerTags.item("bench press")).assertCountEquals(0)
+        compose.onAllNodesWithTag(PickerTags.RECENT).assertCountEquals(0)
+    }
+
+    @Test
+    fun searchOffersCreateWhenNoExactMatch() {
+        var created: Pair<String, String>? = null
+        compose.setContent {
+            ExercisePicker(
+                exercises = exercises,
+                recent = emptyList(),
+                onPick = {},
+                onAddExercises = {},
+                onCreateExercise = { name, group -> created = name to group },
+            )
+        }
+        compose.onNodeWithTag(PickerTags.SEARCH).performTextInput("Cable fly")
+        compose.onNodeWithTag(PickerTags.CREATE).assertIsDisplayed().performClick()
+        assertEquals("Cable fly" to "", created)
+    }
+
+    @Test
+    fun recentExercisesShowGroupBeforeNameAndCanBePicked() {
         var picked: String? = null
-        compose.setContent { ExercisePicker(exercises, recent = listOf("bench press"), onPick = { picked = it }, onAddExercises = {}) }
-        compose.onNodeWithTag(PickerTags.recentItem("bench press")).performClick()
+        compose.setContent {
+            ExercisePicker(
+                exercises = exercises,
+                recent = listOf("bench press"),
+                onPick = { picked = it },
+                onAddExercises = {},
+                lastDates = mapOf("bench press" to LocalDate.of(2026, 10, 13)),
+            )
+        }
+        compose.onNodeWithTag(PickerTags.recentItem("bench press"))
+            .assertTextContains("chest: bench press", substring = true)
+            .performClick()
         assertEquals("bench press", picked)
     }
 

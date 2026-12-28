@@ -14,6 +14,8 @@ import com.workoutrec.R
 import com.workoutrec.log.shownData
 import com.workoutrec.log.shownSyncStatus
 import com.workoutrec.log.zone
+import com.workoutrec.workout.DisplayModel
+import com.workoutrec.workout.ExerciseSearch
 import com.workoutrec.workout.History
 import com.workoutrec.workout.data.PhoneData
 import java.time.LocalDate
@@ -24,7 +26,10 @@ import kotlinx.coroutines.withContext
 /** The Exercises tab's first screen with the add dialog (feature 004 US3). */
 @Composable
 fun ExercisesRoute(container: AppContainer, onOpen: (String) -> Unit, modifier: Modifier = Modifier, actions: @Composable () -> Unit = {}) {
-    val exercises = container.shownData()?.exercises ?: return
+    val data = container.shownData() ?: return
+    val zone = (container.shownSyncStatus() ?: return).zone()
+    val exercises = data.exercises
+    val lastDates = remember(data.sets, zone) { DisplayModel.lastLoggedDates(data.sets, zone) }
     val scope = rememberCoroutineScope()
     var adding by rememberSaveable { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
@@ -57,6 +62,12 @@ fun ExercisesRoute(container: AppContainer, onOpen: (String) -> Unit, modifier: 
             initialGroup = "",
             groups = exercises.map { it.muscleGroup }.filter { it.isNotBlank() }.distinct(),
             check = { name, group -> ExerciseRules.check(name, group, exercises) },
+            similar = { name, group -> ExerciseSearch.similarForCreate(name, group, data.pickable) },
+            lastDates = lastDates,
+            onUseExisting = { existing ->
+                adding = false
+                onOpen(existing)
+            },
             onSave = { name, group ->
                 adding = false
                 scope.launch {
@@ -109,12 +120,15 @@ fun ExerciseDetailRoute(
     )
     if (renaming) {
         val all = shown.exercises
+        val lastDates = remember(shown.sets, zone) { DisplayModel.lastLoggedDates(shown.sets, zone) }
         ExerciseDialog(
             title = stringResource(R.string.exercise_rename_title),
             initialName = exercise.name,
             initialGroup = exercise.muscleGroup,
             groups = all.map { it.muscleGroup }.filter { it.isNotBlank() }.distinct(),
             check = { newName, group -> ExerciseRules.check(newName, group, all, renaming = name) },
+            similar = { newName, group -> ExerciseSearch.similarForCreate(newName, group, shown.pickable, excluding = name) },
+            lastDates = lastDates,
             onSave = { newName, group ->
                 renaming = false
                 scope.launch {

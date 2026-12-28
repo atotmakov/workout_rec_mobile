@@ -47,6 +47,20 @@
     <string name="set_weight_reps">%1$s × %2$d</string>
     <string name="picker_title">Choose exercise</string>
     <string name="picker_search">Search</string>
+    <string name="picker_search_hint">Search name or muscle group</string>
+    <string name="picker_clear_search">Clear search</string>
+    <string name="picker_all_groups">All</string>
+    <string name="picker_group_exercise">%1$s: %2$s</string>
+    <string name="picker_not_logged_yet">Not logged yet</string>
+    <plurals name="picker_group_count">
+        <item quantity="one">%1$s · %2$d exercise</item>
+        <item quantity="other">%1$s · %2$d exercises</item>
+    </plurals>
+    <string name="picker_matches">Matches</string>
+    <string name="picker_similar">Similar exercises</string>
+    <string name="picker_no_exact_match">No exact match for “%1$s”</string>
+    <string name="picker_create_exercise">Create “%1$s”</string>
+    <string name="picker_create_subtitle">Add to your exercise list and log today</string>
     <string name="picker_recent">Recent</string>
     <string name="picker_other_group">Other</string>
     <string name="picker_empty">No exercises yet. Add them on the Exercises tab.</string>
@@ -166,6 +180,9 @@
     <string name="exercise_name_empty">Enter a name</string>
     <string name="exercise_name_too_long">Up to 100 characters</string>
     <string name="exercise_group_too_long">Up to 50 characters</string>
+    <string name="exercise_similar_header">Similar exercises already in your list:</string>
+    <string name="exercise_use_existing">Use</string>
+    <string name="exercise_create_anyway">Create anyway</string>
     <string name="exercise_log_today">Log today</string>
     <string name="exercise_rename">Rename</string>
     <string name="exercise_delete_question">Delete %1$s?</string>

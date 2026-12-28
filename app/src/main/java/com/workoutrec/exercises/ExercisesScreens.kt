@@ -1,8 +1,10 @@
 package com.workoutrec.exercises
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenuItem
@@ -17,12 +20,15 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -40,12 +46,17 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import com.workoutrec.R
 import com.workoutrec.log.LastTimeAndRecord
+import com.workoutrec.log.formatPickerDate
+import com.workoutrec.workout.Exercise
+import com.workoutrec.workout.ExerciseSearch
 import com.workoutrec.workout.LastTime
 import com.workoutrec.workout.Record
 import com.workoutrec.workout.ShownExercise
+import java.time.LocalDate
 
 /** Test tags of feature 004 contracts/screens.md "Exercises". */
 object ExercisesTags {
@@ -64,6 +75,8 @@ object ExercisesTags {
     const val GROUP = "exercise_group"
     const val NAME = "exercise_name"
     const val SAVE = "exercise_save"
+    const val SIMILAR = "exercise_similar"
+    fun useSimilar(name: String) = "exercise_use_$name"
     fun item(name: String) = "exercises_item_$name"
     fun waiting(name: String) = "exercises_waiting_$name"
 }
@@ -107,7 +120,14 @@ fun ExercisesScreen(
                 return@PullToRefreshBox
             }
             val other = stringResource(R.string.picker_other_group)
-            val filtered = exercises.filter { query.isBlank() || it.name.contains(query.trim(), ignoreCase = true) }
+            val filtered = if (query.isBlank()) {
+                exercises
+            } else {
+                val asExercises = exercises.map { Exercise(it.name, it.muscleGroup) }
+                val byName = exercises.associateBy { it.name }
+                val res = ExerciseSearch.search(query, asExercises)
+                (res.matches + res.similar).mapNotNull { byName[it.name] }
+            }
             val groups = filtered.groupBy { it.muscleGroup.ifBlank { other } }
             LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
                 item {
@@ -229,13 +249,21 @@ fun ExerciseDialog(
     check: (name: String, group: String) -> ExerciseCheck,
     onSave: (name: String, group: String) -> Unit,
     onDismiss: () -> Unit,
+    /** Live similar existing exercises shown as a non-blocking hint while typing. */
+    similar: (name: String, group: String) -> List<Exercise> = { _, _ -> emptyList() },
+    /** Most recent workout date per exercise, for the hint rows. */
+    lastDates: Map<String, LocalDate> = emptyMap(),
+    /** Optional 1-tap action to pick an existing similar exercise instead of creating a new one. */
+    onUseExisting: ((String) -> Unit)? = null,
 ) {
+    val locale = LocalConfiguration.current.locales[0]
     var name by rememberSaveable { mutableStateOf(initialName) }
     var group by rememberSaveable { mutableStateOf(initialGroup) }
     var nameTouched by rememberSaveable { mutableStateOf(false) }
     var groupsOpen by rememberSaveable { mutableStateOf(false) }
     val result = check(name, group)
     val problem = (result as? ExerciseCheck.Invalid)?.problem?.takeIf { it != ExerciseProblem.NAME_EMPTY || nameTouched }
+    val similarMatches = if (problem == ExerciseProblem.DUPLICATE) emptyList() else similar(name, group)
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.testTag(ExercisesTags.DIALOG),
@@ -275,6 +303,63 @@ fun ExerciseDialog(
                     supportingText = nameError(problem)?.let { id -> { Text(stringResource(id)) } },
                     modifier = Modifier.fillMaxWidth().testTag(ExercisesTags.NAME),
                 )
+                if (similarMatches.isNotEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth().testTag(ExercisesTags.SIMILAR),
+                    ) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = stringResource(R.string.exercise_similar_header),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            similarMatches.forEachIndexed { index, match ->
+                                if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                        val label = if (match.muscleGroup.isNotBlank()) {
+                                            stringResource(R.string.picker_group_exercise, match.muscleGroup, match.name)
+                                        } else {
+                                            match.name
+                                        }
+                                        Text(label, style = MaterialTheme.typography.bodyMedium)
+                                        val date = lastDates[match.name]?.let { formatPickerDate(it, locale) }
+                                        if (date != null) {
+                                            Text(
+                                                text = date,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        } else {
+                                            Text(
+                                                text = stringResource(R.string.picker_not_logged_yet),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                fontStyle = FontStyle.Italic,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                                            )
+                                        }
+                                    }
+                                    onUseExisting?.let { use ->
+                                        FilledTonalButton(
+                                            onClick = { use(match.name) },
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                                            modifier = Modifier.testTag(ExercisesTags.useSimilar(match.name)),
+                                        ) {
+                                            Text(stringResource(R.string.exercise_use_existing))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
@@ -282,7 +367,13 @@ fun ExerciseDialog(
                 onClick = { (result as? ExerciseCheck.Ok)?.let { onSave(it.name, it.muscleGroup) } },
                 enabled = result is ExerciseCheck.Ok,
                 modifier = Modifier.testTag(ExercisesTags.SAVE),
-            ) { Text(stringResource(R.string.edit_save)) }
+            ) {
+                Text(
+                    stringResource(
+                        if (similarMatches.isNotEmpty() && onUseExisting != null) R.string.exercise_create_anyway else R.string.edit_save,
+                    ),
+                )
+            }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.edit_cancel)) } },
     )

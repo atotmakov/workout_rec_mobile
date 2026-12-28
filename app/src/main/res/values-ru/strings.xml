@@ -47,6 +47,22 @@
     <string name="set_weight_reps">%1$s × %2$d</string>
     <string name="picker_title">Выберите упражнение</string>
     <string name="picker_search">Поиск</string>
+    <string name="picker_search_hint">Название или группа мышц</string>
+    <string name="picker_clear_search">Очистить поиск</string>
+    <string name="picker_all_groups">Все</string>
+    <string name="picker_group_exercise">%1$s: %2$s</string>
+    <string name="picker_not_logged_yet">Ещё не записывалось</string>
+    <plurals name="picker_group_count">
+        <item quantity="one">%1$s · %2$d упражнение</item>
+        <item quantity="few">%1$s · %2$d упражнения</item>
+        <item quantity="many">%1$s · %2$d упражнений</item>
+        <item quantity="other">%1$s · %2$d упражнения</item>
+    </plurals>
+    <string name="picker_matches">Совпадения</string>
+    <string name="picker_similar">Похожие упражнения</string>
+    <string name="picker_no_exact_match">Точного совпадения для «%1$s» нет</string>
+    <string name="picker_create_exercise">Создать «%1$s»</string>
+    <string name="picker_create_subtitle">Добавить в список и записать сегодня</string>
     <string name="picker_recent">Недавние</string>
     <string name="picker_other_group">Другое</string>
     <string name="picker_empty">Упражнений пока нет. Добавьте их на вкладке «Упражнения».</string>
@@ -172,6 +188,9 @@
     <string name="exercise_name_empty">Введите название</string>
     <string name="exercise_name_too_long">Не больше 100 символов</string>
     <string name="exercise_group_too_long">Не больше 50 символов</string>
+    <string name="exercise_similar_header">Похожие упражнения уже есть в списке:</string>
+    <string name="exercise_use_existing">Выбрать</string>
+    <string name="exercise_create_anyway">Всё равно создать</string>
     <string name="exercise_log_today">Записать сегодня</string>
     <string name="exercise_rename">Переименовать</string>
     <string name="exercise_delete_question">Удалить «%1$s»?</string>

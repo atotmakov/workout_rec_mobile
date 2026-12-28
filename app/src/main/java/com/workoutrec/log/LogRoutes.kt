@@ -30,6 +30,8 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.workoutrec.AppContainer
 import com.workoutrec.R
+import com.workoutrec.exercises.ExerciseDialog
+import com.workoutrec.exercises.ExerciseRules
 import com.workoutrec.monitoring.ProfileTarget
 import com.workoutrec.monitoring.ScreenProfile
 import com.workoutrec.sync.RefreshPolicy
@@ -37,6 +39,7 @@ import com.workoutrec.sync.SyncStatus
 import com.workoutrec.workout.DayStatusRules
 import com.workoutrec.workout.DisplayModel
 import com.workoutrec.workout.DisplaySet
+import com.workoutrec.workout.ExerciseSearch
 import com.workoutrec.workout.History
 import com.workoutrec.workout.Parsed
 import com.workoutrec.workout.Reps
@@ -251,8 +254,12 @@ fun PickerRoute(
 ) {
     val data = container.shownData() ?: return
     val zone = (container.shownSyncStatus() ?: return).zone()
+    val scope = rememberCoroutineScope()
     val sets = data.sets
+    val lastDates = remember(sets, zone) { DisplayModel.lastLoggedDates(sets, zone) }
     var picked by rememberSaveable { mutableStateOf(preselected) }
+    var creatingName by rememberSaveable { mutableStateOf<String?>(null) }
+    var creatingGroup by rememberSaveable { mutableStateOf("") }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -268,6 +275,35 @@ fun PickerRoute(
             onPick = { picked = it },
             onAddExercises = onAddExercises,
             modifier = Modifier.padding(padding),
+            lastDates = lastDates,
+            onCreateExercise = { initialName, initialGroup ->
+                creatingName = initialName
+                creatingGroup = initialGroup
+            },
+        )
+    }
+    creatingName?.let { initialName ->
+        ExerciseDialog(
+            title = stringResource(R.string.exercise_add_title),
+            initialName = initialName,
+            initialGroup = creatingGroup,
+            groups = data.exercises.map { it.muscleGroup }.filter { it.isNotBlank() }.distinct(),
+            check = { name, group -> ExerciseRules.check(name, group, data.exercises) },
+            similar = { name, group -> ExerciseSearch.similarForCreate(name, group, data.pickable) },
+            lastDates = lastDates,
+            onUseExisting = { existing ->
+                creatingName = null
+                picked = existing
+            },
+            onSave = { name, group ->
+                creatingName = null
+                scope.launch {
+                    container.workoutRepository.addExercise(name, group)
+                    container.syncScheduler.requestSync()
+                }
+                picked = name
+            },
+            onDismiss = { creatingName = null },
         )
     }
     picked?.let { exercise ->

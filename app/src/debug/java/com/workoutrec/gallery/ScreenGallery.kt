@@ -83,6 +83,7 @@ import com.workoutrec.workout.DaySummary
 import com.workoutrec.workout.DisplaySet
 import com.workoutrec.workout.Exercise
 import com.workoutrec.workout.ExerciseGroup
+import com.workoutrec.workout.ExerciseSearch
 import com.workoutrec.workout.InvalidReason
 import com.workoutrec.workout.LastTime
 import com.workoutrec.workout.Record
@@ -167,7 +168,57 @@ object ScreenGallery {
         // Adding an exercise and logging sets
         GalleryScreen("22-picker") {
             RouteFrame(stringResource(R.string.picker_title), tab = Tab.TODAY) { modifier ->
-                ExercisePicker(exercises = Samples.exercises(), recent = Samples.recent(), onPick = {}, onAddExercises = {}, modifier = modifier)
+                ExercisePicker(
+                    exercises = Samples.exercises(),
+                    recent = Samples.recent(),
+                    onPick = {},
+                    onAddExercises = {},
+                    modifier = modifier,
+                    lastDates = Samples.lastDates(),
+                    onCreateExercise = { _, _ -> },
+                )
+            }
+        },
+        GalleryScreen("22a-picker-group-filter") {
+            RouteFrame(stringResource(R.string.picker_title), tab = Tab.TODAY) { modifier ->
+                ExercisePicker(
+                    exercises = Samples.exercises(),
+                    recent = Samples.recent(),
+                    onPick = {},
+                    onAddExercises = {},
+                    modifier = modifier,
+                    lastDates = Samples.lastDates(),
+                    onCreateExercise = { _, _ -> },
+                    initialGroup = Samples.backGroup(),
+                )
+            }
+        },
+        GalleryScreen("22b-picker-search") {
+            RouteFrame(stringResource(R.string.picker_title), tab = Tab.TODAY) { modifier ->
+                ExercisePicker(
+                    exercises = Samples.exercises(),
+                    recent = Samples.recent(),
+                    onPick = {},
+                    onAddExercises = {},
+                    modifier = modifier,
+                    lastDates = Samples.lastDates(),
+                    onCreateExercise = { _, _ -> },
+                    initialQuery = Samples.name("press incline", "наклонной жим"),
+                )
+            }
+        },
+        GalleryScreen("22c-picker-create") {
+            RouteFrame(stringResource(R.string.picker_title), tab = Tab.TODAY) { modifier ->
+                ExercisePicker(
+                    exercises = Samples.exercises(),
+                    recent = Samples.recent(),
+                    onPick = {},
+                    onAddExercises = {},
+                    modifier = modifier,
+                    lastDates = Samples.lastDates(),
+                    onCreateExercise = { _, _ -> },
+                    initialQuery = Samples.name("Cable fly", "Сведение в кроссовере"),
+                )
             }
         },
         GalleryScreen("23-picker-empty") {
@@ -279,6 +330,25 @@ object ScreenGallery {
                 initialGroup = shown.first { it.name == Samples.squat() }.muscleGroup,
                 groups = shown.map { it.muscleGroup }.distinct(),
                 check = { name, group -> ExerciseRules.check(name, group, shown) },
+                onSave = { _, _ -> },
+                onDismiss = {},
+            )
+        },
+        GalleryScreen("53a-exercise-dialog-similar") {
+            BarFrame(Tab.EXERCISES) { modifier ->
+                ExercisesScreen(Samples.shownExercises(), onOpen = {}, onAdd = {}, onRefresh = {}, modifier = modifier, actions = { SampleAccountActions(pendingCount = 1) })
+            }
+            val shown = Samples.shownExercises()
+            val all = Samples.exercises()
+            ExerciseDialog(
+                title = stringResource(R.string.exercise_add_title),
+                initialName = Samples.name("Barbell bench", "Жим лежа штанги"),
+                initialGroup = Samples.chestGroup(),
+                groups = shown.map { it.muscleGroup }.distinct(),
+                check = { name, group -> ExerciseRules.check(name, group, shown) },
+                similar = { name, group -> ExerciseSearch.similarForCreate(name, group, all) },
+                lastDates = Samples.lastDates(),
+                onUseExisting = {},
                 onSave = { _, _ -> },
                 onDismiss = {},
             )
@@ -475,6 +545,23 @@ private object Samples {
 
     @Composable
     fun recent(): List<String> = listOf(bench(), squat())
+
+    @Composable
+    fun chestGroup() = name("Chest", "Грудь")
+
+    @Composable
+    fun backGroup() = name("Back", "Спина")
+
+    @Composable
+    fun lastDates(): Map<String, LocalDate> = mapOf(
+        bench() to LocalDate.of(2026, 10, 13),
+        name("Incline dumbbell press", "Жим гантелей на наклонной") to LocalDate.of(2026, 10, 9),
+        row() to LocalDate.of(2026, 10, 14),
+        name("Pull-up", "Подтягивания") to LocalDate.of(2026, 10, 12),
+        name("Lat pulldown", "Тяга верхнего блока") to LocalDate.of(2026, 10, 6),
+        squat() to LocalDate.of(2026, 10, 14),
+        name("Leg press", "Жим ногами") to LocalDate.of(2026, 10, 14),
+    )
 
     /** The drills list as the Exercises tab shows it, with one exercise added on the phone. */
     @Composable

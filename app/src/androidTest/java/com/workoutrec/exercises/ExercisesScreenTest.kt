@@ -15,6 +15,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.workoutrec.R
 import com.workoutrec.log.LoggingTags
+import com.workoutrec.workout.Exercise
+import com.workoutrec.workout.ExerciseSearch
 import com.workoutrec.workout.LastTime
 import com.workoutrec.workout.Record
 import com.workoutrec.workout.Reps
@@ -103,6 +105,35 @@ class ExercisesScreenTest {
         compose.onNodeWithTag(ExercisesTags.NAME).performTextInput("Lunge")
         compose.onNodeWithTag(ExercisesTags.SAVE).assertIsEnabled().performClick()
         assertEquals("Lunge" to "Legs", saved)
+    }
+
+    @Test
+    fun dialogShowsSimilarExercisesWithUseAndAllowsCreatingAnyway() {
+        var used: String? = null
+        var saved: Pair<String, String>? = null
+        val shown = listOf(bench, squat)
+        val all = shown.map { Exercise(it.name, it.muscleGroup) }
+        compose.setContent {
+            ExerciseDialog(
+                title = "Add",
+                initialName = "Barbell bench",
+                initialGroup = "Chest",
+                groups = listOf("Chest", "Legs"),
+                check = { name, group -> ExerciseRules.check(name, group, shown) },
+                similar = { name, group -> ExerciseSearch.similarForCreate(name, group, all) },
+                lastDates = mapOf("Bench press" to LocalDate.of(2026, 10, 13)),
+                onUseExisting = { used = it },
+                onSave = { name, group -> saved = name to group },
+                onDismiss = {},
+            )
+        }
+        compose.onNodeWithTag(ExercisesTags.SIMILAR).assertIsDisplayed()
+        compose.onNodeWithText("Chest: Bench press").assertIsDisplayed()
+        compose.onNodeWithTag(ExercisesTags.SAVE).assertIsEnabled()
+        compose.onNodeWithTag(ExercisesTags.useSimilar("Bench press")).performClick()
+        assertEquals("Bench press", used)
+        compose.onNodeWithTag(ExercisesTags.SAVE).performClick()
+        assertEquals("Barbell bench" to "Chest", saved)
     }
 
     private val lastTime = LastTime(LocalDate.of(2026, 10, 14), listOf(SetKey(1, "Bench press", Weight.ofHundredths(6000), Reps(8))))
