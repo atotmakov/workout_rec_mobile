@@ -9,11 +9,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.navigation.NavController
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavType
+import androidx.navigation.compose.composable
+import androidx.navigation.navArgument
 import com.workoutrec.AppContainer
 import com.workoutrec.R
+import com.workoutrec.log.PickerRoute
 import com.workoutrec.log.shownData
 import com.workoutrec.log.shownSyncStatus
+import com.workoutrec.log.startLogging
 import com.workoutrec.log.zone
+import com.workoutrec.nav.TabRoutes
 import com.workoutrec.workout.DisplayModel
 import com.workoutrec.workout.ExerciseSearch
 import com.workoutrec.workout.History
@@ -23,20 +31,49 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** The Exercises tab's first screen with the add dialog (feature 004 US3). */
+/** Keep the picker on this tab's stack until the user confirms a plan (feature 008). */
+fun NavGraphBuilder.exerciseLibrary(
+    nav: NavController,
+    container: AppContainer,
+    actions: @Composable () -> Unit = {},
+) {
+    composable(TabRoutes.EXERCISES) {
+        ExercisesRoute(
+            container,
+            onOpen = { nav.navigate(TabRoutes.exercise(it)) },
+            onAdd = { nav.navigate(TabRoutes.addExercise(it)) },
+            actions = actions,
+        )
+    }
+    composable(
+        TabRoutes.ADD_EXERCISE,
+        arguments = listOf(navArgument("query") { type = NavType.StringType; defaultValue = "" }),
+    ) { entry ->
+        PickerRoute(
+            container,
+            onBack = { nav.popBackStack() },
+            onStart = nav::startLogging,
+            initialQuery = entry.arguments?.getString("query").orEmpty(),
+        )
+    }
+}
+
+/** The Exercises tab's first screen (feature 004 US3). */
 @Composable
-fun ExercisesRoute(container: AppContainer, onOpen: (String) -> Unit, modifier: Modifier = Modifier, actions: @Composable () -> Unit = {}) {
+fun ExercisesRoute(
+    container: AppContainer,
+    onOpen: (String) -> Unit,
+    onAdd: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    actions: @Composable () -> Unit = {},
+) {
     val data = container.shownData() ?: return
-    val zone = (container.shownSyncStatus() ?: return).zone()
-    val exercises = data.exercises
-    val lastDates = remember(data.sets, zone) { DisplayModel.lastLoggedDates(data.sets, zone) }
     val scope = rememberCoroutineScope()
-    var adding by rememberSaveable { mutableStateOf(false) }
     var refreshing by remember { mutableStateOf(false) }
     ExercisesScreen(
-        exercises = exercises,
+        exercises = data.exercises,
         onOpen = onOpen,
-        onAdd = { adding = true },
+        onAdd = onAdd,
         // Pulling down re-reads the drills tab with a sync (spec US3 scenario 4).
         onRefresh = {
             scope.launch {
@@ -55,29 +92,6 @@ fun ExercisesRoute(container: AppContainer, onOpen: (String) -> Unit, modifier: 
         refreshing = refreshing,
         actions = actions,
     )
-    if (adding) {
-        ExerciseDialog(
-            title = stringResource(R.string.exercise_add_title),
-            initialName = "",
-            initialGroup = "",
-            groups = exercises.map { it.muscleGroup }.filter { it.isNotBlank() }.distinct(),
-            check = { name, group -> ExerciseRules.check(name, group, exercises) },
-            similar = { name, group -> ExerciseSearch.similarForCreate(name, group, data.pickable) },
-            lastDates = lastDates,
-            onUseExisting = { existing ->
-                adding = false
-                onOpen(existing)
-            },
-            onSave = { name, group ->
-                adding = false
-                scope.launch {
-                    container.workoutRepository.addExercise(name, group)
-                    container.syncScheduler.requestSync()
-                }
-            },
-            onDismiss = { adding = false },
-        )
-    }
 }
 
 /** One exercise with rename and delete (feature 004 US3 scenarios 5–9). */

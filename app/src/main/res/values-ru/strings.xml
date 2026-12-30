@@ -65,8 +65,8 @@
     <string name="picker_create_subtitle">Добавить в список и записать сегодня</string>
     <string name="picker_recent">Недавние</string>
     <string name="picker_other_group">Другое</string>
-    <string name="picker_empty">Упражнений пока нет. Добавьте их на вкладке «Упражнения».</string>
-    <string name="picker_add_exercises">Добавить упражнения</string>
+    <string name="picker_empty">Упражнений пока нет. Создайте первое упражнение.</string>
+    <string name="picker_add_exercises">Создать упражнение</string>
     <string name="plan_title">Сколько подходов?</string>
     <string name="plan_ok">Начать</string>
     <string name="plan_cancel">Отмена</string>

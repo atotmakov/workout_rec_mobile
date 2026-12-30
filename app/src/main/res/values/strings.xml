@@ -63,8 +63,8 @@
     <string name="picker_create_subtitle">Add to your exercise list and log today</string>
     <string name="picker_recent">Recent</string>
     <string name="picker_other_group">Other</string>
-    <string name="picker_empty">No exercises yet. Add them on the Exercises tab.</string>
-    <string name="picker_add_exercises">Add exercises</string>
+    <string name="picker_empty">No exercises yet. Create your first exercise to get started.</string>
+    <string name="picker_add_exercises">Create exercise</string>
     <string name="plan_title">How many sets?</string>
     <string name="plan_ok">Start</string>
     <string name="plan_cancel">Cancel</string>

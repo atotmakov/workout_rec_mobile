@@ -2,7 +2,7 @@ package com.workoutrec
 
 import com.workoutrec.money.MoneyRoute
 import com.workoutrec.exercises.ExerciseDetailRoute
-import com.workoutrec.exercises.ExercisesRoute
+import com.workoutrec.exercises.exerciseLibrary
 import com.workoutrec.nav.logToday
 import androidx.navigation.NavDestination.Companion.hierarchy
 import com.workoutrec.home.AccountActions
@@ -67,6 +67,7 @@ import com.workoutrec.log.PickerRoute
 import com.workoutrec.log.LocalSyncSignIn
 import com.workoutrec.log.SyncStatusAction
 import com.workoutrec.log.TodayRoute
+import com.workoutrec.log.startLogging
 import com.workoutrec.log.WorkoutsRoute
 import com.workoutrec.setup.AutomationGuideScreen
 import com.workoutrec.setup.Browser
@@ -235,9 +236,7 @@ private fun AppNavHost(container: AppContainer) {
                             PickerRoute(
                                 container,
                                 onBack = { navController.popBackStack() },
-                                onStart = { exercise, sets -> navController.navigate(LogRoutes.logging(exercise, sets)) { popUpTo(Routes.HOME) } },
-                                // The picker stays on Today's stack and lists the new exercises on return.
-                                onAddExercises = { navController.selectTab(Tab.EXERCISES, reselect = false) },
+                                onStart = navController::startLogging,
                                 preselected = entry.arguments?.getString("exercise"),
                             )
                         }
@@ -274,9 +273,7 @@ private fun AppNavHost(container: AppContainer) {
                         }
                     },
                     exercises = {
-                        composable(TabRoutes.EXERCISES) {
-                            ExercisesRoute(container, onOpen = { navController.navigate(TabRoutes.exercise(it)) }, actions = accountActions)
-                        }
+                        exerciseLibrary(navController, container, accountActions)
                         composable(TabRoutes.EXERCISE, arguments = listOf(navArgument("name") { type = NavType.StringType })) { entry ->
                             ExerciseDetailRoute(
                                 container,

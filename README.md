@@ -44,7 +44,7 @@ After installation:
 
 1. **Choose your Google account** and allow access. Use the same account you used to join the test. The app can only see files it creates itself, not the rest of your Drive.
 2. **Wait a few seconds** while the app creates your spreadsheet, named `workout_rec_database_`. Then you are on **Today**, ready to log.
-3. **Add your exercises** on the **Exercises** tab: a muscle group and a name for each. If you tap **Add exercise** on Today before that, the app takes you there.
+3. Tap **Add exercise** on **Today** or **Exercises**. If the list is empty, tap **Create exercise**, enter a name and an optional muscle group, and save. Cancel the set plan if you only want to build your list.
 
 ![Welcome screen, Today on first run, the empty exercise list](docs/guide/en/getting-started.png)
 
@@ -54,7 +54,7 @@ After installation:
 
 A typical set takes one tap: the weight and reps from your last time are already there.
 
-1. On **Today**, tap **Add exercise** and pick one from your list.
+1. Tap **Add exercise** on **Today** or **Exercises**. Pick a recent exercise, filter by muscle group, or search by name. If the exercise is missing, tap **Create** under the results. Check the similar names before saving.
 2. Choose how many sets you plan to do.
 3. For each set, check the weight and reps. They start from your previous workout and look gray until you change them. Use **−** and **+** to adjust: the weight moves by 0.5 kg, the reps by 1.
 4. Confirm the set. It is saved at once and shows up on Today under that exercise.

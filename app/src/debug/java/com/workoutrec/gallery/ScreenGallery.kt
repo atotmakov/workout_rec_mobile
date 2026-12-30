@@ -172,7 +172,6 @@ object ScreenGallery {
                     exercises = Samples.exercises(),
                     recent = Samples.recent(),
                     onPick = {},
-                    onAddExercises = {},
                     modifier = modifier,
                     lastDates = Samples.lastDates(),
                     onCreateExercise = { _, _ -> },
@@ -185,7 +184,6 @@ object ScreenGallery {
                     exercises = Samples.exercises(),
                     recent = Samples.recent(),
                     onPick = {},
-                    onAddExercises = {},
                     modifier = modifier,
                     lastDates = Samples.lastDates(),
                     onCreateExercise = { _, _ -> },
@@ -199,7 +197,6 @@ object ScreenGallery {
                     exercises = Samples.exercises(),
                     recent = Samples.recent(),
                     onPick = {},
-                    onAddExercises = {},
                     modifier = modifier,
                     lastDates = Samples.lastDates(),
                     onCreateExercise = { _, _ -> },
@@ -213,7 +210,6 @@ object ScreenGallery {
                     exercises = Samples.exercises(),
                     recent = Samples.recent(),
                     onPick = {},
-                    onAddExercises = {},
                     modifier = modifier,
                     lastDates = Samples.lastDates(),
                     onCreateExercise = { _, _ -> },
@@ -223,12 +219,12 @@ object ScreenGallery {
         },
         GalleryScreen("23-picker-empty") {
             RouteFrame(stringResource(R.string.picker_title), tab = Tab.TODAY) { modifier ->
-                ExercisePicker(exercises = emptyList(), recent = emptyList(), onPick = {}, onAddExercises = {}, modifier = modifier)
+                ExercisePicker(exercises = emptyList(), recent = emptyList(), onPick = {}, onCreateExercise = { _, _ -> }, modifier = modifier)
             }
         },
         GalleryScreen("24-plan-sets-dialog") {
             RouteFrame(stringResource(R.string.picker_title), tab = Tab.TODAY) { modifier ->
-                ExercisePicker(exercises = Samples.exercises(), recent = Samples.recent(), onPick = {}, onAddExercises = {}, modifier = modifier)
+                ExercisePicker(exercises = Samples.exercises(), recent = Samples.recent(), onPick = {}, onCreateExercise = { _, _ -> }, modifier = modifier)
             }
             PlanSetsDialog(initial = 3, onConfirm = {}, onDismiss = {})
         },

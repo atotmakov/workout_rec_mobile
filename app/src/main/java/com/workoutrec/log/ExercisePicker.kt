@@ -75,13 +75,11 @@ fun ExercisePicker(
     exercises: List<Exercise>,
     recent: List<String>,
     onPick: (String) -> Unit,
-    /** The list is empty: go to the Exercises tab, where exercises are added. */
-    onAddExercises: () -> Unit,
+    /** Create the first exercise, or prefill the editor from search and the selected chip. */
+    onCreateExercise: (initialName: String, initialGroup: String) -> Unit,
     modifier: Modifier = Modifier,
     /** Most recent workout date per exercise, for memory cues. */
     lastDates: Map<String, LocalDate> = emptyMap(),
-    /** Opens the New Exercise dialog pre-filled from the search query & active group chip. */
-    onCreateExercise: ((initialName: String, initialGroup: String) -> Unit)? = null,
     initialQuery: String = "",
     initialGroup: String? = null,
 ) {
@@ -100,7 +98,9 @@ fun ExercisePicker(
         if (exercises.isEmpty()) {
             Column(Modifier.padding(16.dp).testTag(PickerTags.EMPTY)) {
                 Text(stringResource(R.string.picker_empty))
-                TextButton(onClick = onAddExercises) { Text(stringResource(R.string.picker_add_exercises)) }
+                TextButton(onClick = { onCreateExercise(query.trim(), "") }) {
+                    Text(stringResource(R.string.picker_add_exercises))
+                }
             }
             return@Column
         }
@@ -215,7 +215,7 @@ fun ExercisePicker(
                         )
                     }
                 }
-                if (!result.hasExactNameMatch && onCreateExercise != null) {
+                if (!result.hasExactNameMatch) {
                     item(key = "create_from_search") {
                         HorizontalDivider(
                             modifier = Modifier.padding(vertical = 12.dp),

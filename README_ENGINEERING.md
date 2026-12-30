@@ -114,8 +114,9 @@ A bar at the bottom has four tabs (spec [004](specs/004-bottom-tab-navigation/sp
 **History**, **Exercises** and **Money**. Today is today's workout (spec
 [002](specs/002-log-workout/spec.md)).
 
-- **Add exercise** lists the exercises of the `drills` tab (muscle group in column A, exercise in
-  column B). Pick one, choose how many sets, then confirm each
+- **Add exercise** on Today and Exercises opens the [shared picker](specs/008-shared-add-exercise/spec.md).
+  It lists the exercises of the `drills` tab (muscle group in column A, exercise in
+  column B). Pick or create one, choose how many sets, then confirm each
   set. Weight and reps start from your previous workout with that exercise (shown in gray until
   you change them); − / + change the weight by 0.5 kg and the reps by 1.
 - Every confirmed set is saved on the phone at once and appears as a row in the `log` tab (date

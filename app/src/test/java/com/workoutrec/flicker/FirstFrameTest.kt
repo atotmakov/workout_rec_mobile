@@ -72,7 +72,7 @@ class FirstFrameTest {
 
     @Test
     fun `exercises opens on its list`() {
-        firstFrame { ExercisesRoute(container, onOpen = {}) }
+        firstFrame { ExercisesRoute(container, onOpen = {}, onAdd = {}) }
         compose.onNodeWithTag(ExercisesTags.SCREEN).assertExists()
         compose.onNodeWithTag(ExercisesTags.EMPTY).assertNotShown()
     }

@@ -87,7 +87,7 @@ object ExercisesTags {
 fun ExercisesScreen(
     exercises: List<ShownExercise>,
     onOpen: (String) -> Unit,
-    onAdd: () -> Unit,
+    onAdd: (query: String) -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
     refreshing: Boolean = false,
@@ -100,7 +100,7 @@ fun ExercisesScreen(
         topBar = { TopAppBar(title = { Text(stringResource(R.string.tab_exercises)) }, actions = { actions() }) },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = onAdd,
+                onClick = { onAdd(query) },
                 icon = { Icon(painterResource(R.drawable.ic_add), contentDescription = null) },
                 text = { Text(stringResource(R.string.exercise_add)) },
                 modifier = Modifier.testTag(ExercisesTags.ADD),

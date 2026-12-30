@@ -28,8 +28,10 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation.NavController
 import com.workoutrec.AppContainer
 import com.workoutrec.R
+import com.workoutrec.Routes
 import com.workoutrec.exercises.ExerciseDialog
 import com.workoutrec.exercises.ExerciseRules
 import com.workoutrec.monitoring.ProfileTarget
@@ -66,6 +68,11 @@ object LogRoutes {
     fun day(date: LocalDate) = "day/$date"
     const val LOGGING = "log/{exercise}?sets={sets}"
     fun logging(exercise: String, sets: Int) = "log/${android.net.Uri.encode(exercise)}?sets=$sets"
+}
+
+/** From either picker, Back after logging returns directly to today's workout. */
+fun NavController.startLogging(exercise: String, sets: Int) {
+    navigate(LogRoutes.logging(exercise, sets)) { popUpTo(Routes.HOME) }
 }
 
 /** Signs in again when sync needs it; `MainActivity` provides it for every screen's sync icon. */
@@ -249,8 +256,8 @@ fun PickerRoute(
     container: AppContainer,
     onBack: () -> Unit,
     onStart: (exercise: String, sets: Int) -> Unit,
-    onAddExercises: () -> Unit,
     preselected: String? = null,
+    initialQuery: String = "",
 ) {
     val data = container.shownData() ?: return
     val zone = (container.shownSyncStatus() ?: return).zone()
@@ -273,7 +280,7 @@ fun PickerRoute(
             exercises = data.pickable,
             recent = remember(sets) { DisplayModel.recentExercises(sets) },
             onPick = { picked = it },
-            onAddExercises = onAddExercises,
+            initialQuery = initialQuery,
             modifier = Modifier.padding(padding),
             lastDates = lastDates,
             onCreateExercise = { initialName, initialGroup ->

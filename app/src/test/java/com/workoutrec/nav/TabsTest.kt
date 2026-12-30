@@ -37,6 +37,7 @@ class TabsTest {
         assertEquals(Tab.HISTORY, tabOf(LogRoutes.DAY))
         assertEquals(Tab.HISTORY, tabOf(LogRoutes.PAST_WORKOUT))
         assertEquals(Tab.EXERCISES, tabOf(TabRoutes.EXERCISES))
+        assertEquals(Tab.EXERCISES, tabOf(TabRoutes.ADD_EXERCISE))
         assertEquals(Tab.MONEY, tabOf(TabRoutes.MONEY))
         assertEquals(null, tabOf(Routes.SETUP))
     }

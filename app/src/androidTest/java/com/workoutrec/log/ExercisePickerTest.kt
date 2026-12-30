@@ -37,7 +37,7 @@ class ExercisePickerTest {
 
     @Test
     fun exercisesAreGroupedByMuscleGroup() {
-        compose.setContent { ExercisePicker(exercises, recent = emptyList(), onPick = {}, onAddExercises = {}) }
+        compose.setContent { ExercisePicker(exercises, recent = emptyList(), onPick = {}, onCreateExercise = { _, _ -> }) }
         compose.onNodeWithTag(PickerTags.groupHeader("back")).assertIsDisplayed()
         compose.onNodeWithTag(PickerTags.groupHeader("chest")).assertIsDisplayed()
         compose.onNodeWithTag(PickerTags.groupHeader(context.getString(R.string.picker_other_group))).assertIsDisplayed()
@@ -46,7 +46,7 @@ class ExercisePickerTest {
 
     @Test
     fun searchFiltersByPartOfTheNameIgnoringCase() {
-        compose.setContent { ExercisePicker(exercises, recent = listOf("plank"), onPick = {}, onAddExercises = {}) }
+        compose.setContent { ExercisePicker(exercises, recent = listOf("plank"), onPick = {}, onCreateExercise = { _, _ -> }) }
         compose.onNodeWithTag(PickerTags.RECENT).assertIsDisplayed()
         compose.onNodeWithTag(PickerTags.SEARCH).performTextInput("ROW")
         compose.onNodeWithTag(PickerTags.item("Barbell row")).assertIsDisplayed()
@@ -56,7 +56,7 @@ class ExercisePickerTest {
 
     @Test
     fun muscleGroupChipFiltersList() {
-        compose.setContent { ExercisePicker(exercises, recent = listOf("bench press"), onPick = {}, onAddExercises = {}) }
+        compose.setContent { ExercisePicker(exercises, recent = listOf("bench press"), onPick = {}, onCreateExercise = { _, _ -> }) }
         compose.onNodeWithTag(PickerTags.chip("back")).performClick()
         compose.onNodeWithTag(PickerTags.item("pull-up")).assertIsDisplayed()
         compose.onNodeWithTag(PickerTags.item("Barbell row")).assertIsDisplayed()
@@ -72,7 +72,6 @@ class ExercisePickerTest {
                 exercises = exercises,
                 recent = emptyList(),
                 onPick = {},
-                onAddExercises = {},
                 onCreateExercise = { name, group -> created = name to group },
             )
         }
@@ -89,7 +88,7 @@ class ExercisePickerTest {
                 exercises = exercises,
                 recent = listOf("bench press"),
                 onPick = { picked = it },
-                onAddExercises = {},
+                onCreateExercise = { _, _ -> },
                 lastDates = mapOf("bench press" to LocalDate.of(2026, 10, 13)),
             )
         }
@@ -101,10 +100,14 @@ class ExercisePickerTest {
 
     @Test
     fun emptyListOffersToAddExercisesInTheApp() {
-        var opened = 0
-        compose.setContent { ExercisePicker(emptyList(), recent = emptyList(), onPick = {}, onAddExercises = { opened++ }) }
+        var created: Pair<String, String>? = null
+        compose.setContent {
+            ExercisePicker(emptyList(), recent = emptyList(), onPick = {}, onCreateExercise = { name, group ->
+                created = name to group
+            })
+        }
         compose.onNodeWithTag(PickerTags.EMPTY).assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.picker_add_exercises)).performClick()
-        assertEquals(1, opened)
+        assertEquals("" to "", created)
     }
 }
