@@ -85,7 +85,9 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfigs.getByName("upload").takeIf { it.storeFile != null }?.let { signingConfig = it }
         }
     }
@@ -131,13 +133,16 @@ tracer {
         appToken = tracerAppToken
         pluginToken = tracerPluginToken
         isDisabled = tracerAppToken.isBlank()
-        // R8 is off, so stack traces are readable without a mapping (FR-004).
         uploadMapping = false
         dontFailOnUploadFailure = true
     }
     // contracts/monitoring.md "Project and environments".
     create("debug") { environment = "github" }
-    create("release") { environment = "play" }
+    create("release") {
+        environment = "play"
+        // Only the optimized Play build needs a mapping for readable reports (FR-004).
+        uploadMapping = tracerAppToken.isNotBlank() && tracerPluginToken.isNotBlank()
+    }
 }
 
 ksp {

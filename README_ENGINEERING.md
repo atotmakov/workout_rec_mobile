@@ -46,6 +46,14 @@ Optional repository secrets for Google Play: `UPLOAD_KEYSTORE_BASE64` and
 `UPLOAD_KEYSTORE_PASSWORD` (the upload key, PKCS12, alias `upload`). With them CI also builds
 `workout-rec-build-<run>.aab` and attaches it to the release.
 
+The Play release uses R8 and resource shrinking. After `./gradlew :app:bundleRelease`, run
+`bash scripts/check-release-mapping.sh app/build/outputs/bundle/release/app-release.aab` to
+check the embedded mapping. CI runs the same check. WorkManager stores the name of
+`SyncWorker` in its database, so that class must keep its name across upgrades.
+With both Tracer tokens configured, the release build also uploads the mapping to Tracer.
+If that upload fails, use the matching bundle's
+`BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map` with `retrace`.
+
 Optional repository secrets for app monitoring (feature 003): `TRACER_APP_TOKEN` and
 `TRACER_PLUGIN_TOKEN` from the Tracer project (apptracer.ru) for `com.workoutrec`. CI passes them
 only to the build that is published, never to the emulator tests. Builds without them (local

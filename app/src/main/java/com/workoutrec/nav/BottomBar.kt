@@ -2,6 +2,7 @@ package com.workoutrec.nav
 
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -41,7 +42,9 @@ fun TabScaffold(navController: NavHostController, content: @Composable (Modifier
         contentWindowInsets = WindowInsets(0),
         bottomBar = { if (barVisible(entry?.destination?.route)) BottomBar(navController) },
     ) { padding ->
-        content(Modifier.padding(padding).consumeWindowInsets(padding))
+        // Count the tab bar once. With no tabs, consume the keyboard before the screen's
+        // Scaffold calculates its navigation bar padding.
+        content(Modifier.padding(padding).consumeWindowInsets(padding).imePadding())
     }
 }
 

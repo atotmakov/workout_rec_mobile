@@ -68,6 +68,9 @@ jobs:
           TRACER_APP_TOKEN: ${{ secrets.TRACER_APP_TOKEN }}
           TRACER_PLUGIN_TOKEN: ${{ secrets.TRACER_PLUGIN_TOKEN }}
         run: ./gradlew bundleRelease -PversionCode=${{ github.run_number }} --stacktrace
+      - name: Verify obfuscation and background sync compatibility
+        if: env.UPLOAD_KEYSTORE_BASE64 != ''
+        run: bash scripts/check-release-mapping.sh app/build/outputs/bundle/release/app-release.aab
       - name: Upload release bundle
         if: success() && env.UPLOAD_KEYSTORE_BASE64 != ''
         uses: actions/upload-artifact@v7
